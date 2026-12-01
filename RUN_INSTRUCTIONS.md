@@ -17,9 +17,13 @@ npm install
 # Перейдите в backend
 cd backend
 
-# Отредактируйте .env
+# Отредактируйте .env (шаблон — backend/.env.example)
+cp .env.example .env
 # DATABASE_URL="postgresql://user:password@localhost:5432/the_fallen_db"
 ```
+
+> 🐘 Графический клиент к этой же базе: **[backend/PGADMIN.md](backend/PGADMIN.md)** —
+> подключение pgAdmin, создание `the_fallen_db`, просмотр таблиц и бэкапы.
 
 ### 3. Применение миграций базы данных
 
@@ -116,6 +120,20 @@ netstat -ano | findstr :5173
 netstat -ano | findstr :3001
 
 # Измените порт в vite.config.ts или .env
+```
+
+### Просмотр базы через pgAdmin
+
+Инструкция: **[backend/PGADMIN.md](backend/PGADMIN.md)**. Коротко для регистрации сервера в pgAdmin:
+
+- Host: `localhost`, Port: `5432`
+- Database: `the_fallen_db`, Username: `fallen_user`
+- Пароль — тот же, что в `DATABASE_URL` из `backend/.env`
+
+Проверка из терминала, что база доступна:
+
+```bash
+psql "postgresql://fallen_user:fallen_password@localhost:5432/the_fallen_db" -c "\dt"
 ```
 
 ### Ошибка Prisma
