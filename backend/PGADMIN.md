@@ -16,7 +16,7 @@ PostgreSQL (localhost:5432) ← backend (Prisma, DATABASE_URL) ← игра
 |---|---|---|
 | Хост | `localhost` | `DATABASE_URL` в `backend/.env` |
 | Порт | `5432` | там же |
-| База | `the_fallen_db` | там же |
+| База | `the_fallen_db` (или `fallengame` — см. [PRISMA_TRANSFER.md](PRISMA_TRANSFER.md)) | там же |
 | Пользователь | `fallen_user` | там же |
 | Пароль | `fallen_password` | там же (поменяйте на свой) |
 
@@ -154,6 +154,19 @@ npm run db:studio   # Prisma Studio — просмотр данных в бра�
 
 `db:psql` — тонкая обёртка (`backend/scripts/psql.mjs`): если `psql` не установлен, она
 подскажет альтернативы вместо непонятной ошибки.
+
+## 7.1. Перенос структуры Prisma в другую базу
+
+Новая база (например `fallengame`) создаётся применением миграций:
+
+```bash
+cd backend
+# DATABASE_URL="postgresql://fallen_user:ПАРОЛЬ@localhost:5432/fallengame"
+npm run db:setup     # prisma migrate deploy && prisma generate
+npm run db:status    # "Database schema is up to date!"
+```
+
+Подробно (включая перенос данных, ручной SQL и типичные ошибки) — **[PRISMA_TRANSFER.md](PRISMA_TRANSFER.md)**.
 
 ## 8. Типичные ошибки
 

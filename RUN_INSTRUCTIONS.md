@@ -24,6 +24,8 @@ cp .env.example .env
 
 > 🐘 Графический клиент к этой же базе: **[backend/PGADMIN.md](backend/PGADMIN.md)** —
 > подключение pgAdmin, создание `the_fallen_db`, просмотр таблиц и бэкапы.
+> 🔄 Другая база (например `fallengame`): **[backend/PRISMA_TRANSFER.md](backend/PRISMA_TRANSFER.md)** —
+> `npm run db:setup` переносит всю схему Prisma в новую базу.
 
 ### 3. Применение миграций базы данных
 
