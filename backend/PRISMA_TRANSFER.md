@@ -71,6 +71,45 @@ psql "postgresql://fallen_user:ПАРОЛЬ@localhost:5432/fallengame"   -c 'SEL
 Если дамп падает на `_prisma_migrations` — это нормально, служебную таблицу переносить
 не нужно: исключите её через `--exclude-table='_prisma_migrations'`.
 
+## Ошибка «Can't reach database server at `localhost:5432`»
+
+Это не ошибка Prisma и не ошибка кода: **PostgreSQL не запущен** (или слушает другой порт).
+Prisma вообще не смогла открыть TCP-соединение, поэтому даже запрос не ушёл в базу.
+
+Быстрая диагностика одной командой:
+
+```bash
+cd backend
+npm run db:doctor
+```
+
+Скрипт проверяет: есть ли `.env`, разбирает `DATABASE_URL` (хост/порт/база/роль), пробует
+соединение по TCP и, если порт закрыт, подсказывает команду запуска для вашей ОС.
+Коды выхода: `0` — всё в порядке, `2` — порт недоступен, `1` — проблема в `.env`.
+
+Что делать, если порт закрыт:
+
+| ОС | Запуск PostgreSQL |
+|---|---|
+| Windows | Win+R → `services.msc` → служба `postgresql-x64-16` → **Запустить**. Или в PowerShell (администратор): `Get-Service *postgres*` / `Start-Service postgresql-x64-16` |
+| macOS | `brew services start postgresql@16`, проверка `pg_isready` |
+| Linux | `sudo systemctl start postgresql`, проверка `pg_isready` |
+| Docker | поднять контейнер, порт должен быть проброшен: `-p 5432:5432` |
+
+Дальше по порядку:
+
+```bash
+pg_isready -h localhost -p 5432     # "accepting connections" — сервер поднялся
+npm run db:deploy                   # создать таблицы в базе fallengame
+npm run db:status                   # "Database schema is up to date!"
+npm run dev                         # запустить backend
+```
+
+> Совет для Windows: если PostgreSQL установлен, но служба не стартует, посмотрите
+> «Журнал событий» → Windows Logs → Application и лог `C:\Program Files\PostgreSQL\16\data\log`.
+> Частая причина — занятый порт 5432 другим экземпляром PostgreSQL
+> (проверка: `netstat -ano | findstr :5432`).
+
 ## Частые проблемы
 
 | Сообщение | Причина | Решение |

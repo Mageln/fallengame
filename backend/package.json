@@ -16,7 +16,8 @@
     "db:studio": "prisma studio",
     "db:deploy": "prisma migrate deploy",
     "db:setup": "prisma migrate deploy && prisma generate",
-    "db:status": "prisma migrate status"
+    "db:status": "prisma migrate status",
+    "db:doctor": "node --env-file=.env scripts/db-doctor.mjs"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",

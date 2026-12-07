@@ -172,7 +172,7 @@ npm run db:status    # "Database schema is up to date!"
 
 | Ошибка | Причина | Что делать |
 |---|---|---|
-| `connection refused` (порт 5432) | PostgreSQL не запущен | Windows: `net start postgresql-x64-16`; macOS: `brew services start postgresql`; Linux: `sudo systemctl start postgresql` |
+| `connection refused` (порт 5432) | PostgreSQL не запущен | `cd backend && npm run db:doctor` — покажет причину и команду запуска для вашей ОС |
 | `password authentication failed for user "fallen_user"` | пароль в pgAdmin ≠ пароль в `DATABASE_URL` | сверьте строку подключения и `backend/.env` |
 | `database "the_fallen_db" does not exist` | база не создана | выполните SQL из п. 2 |
 | `permission denied for schema public` | роль без прав | `GRANT ALL ON SCHEMA public TO fallen_user;` |
