@@ -1,4 +1,4 @@
-import { clothingEffect, EFFECT_COLORS } from '../../game/clothingVisuals';
+import { clothingEffect, isSuit, isSuitLines, EFFECT_COLORS } from '../../game/clothingVisuals';
 import { Position } from './types';
 import { getVisibleBounds, type IconBounds } from './iconBounds';
 
@@ -53,10 +53,12 @@ export const drawCharacter = (
     for (const layer of clothingImages) {
       const layerId = layer.dataset?.clothingId ?? '';
       // Мигающие линии костюма анимируются самим файлом в DOM-слое поверх канваса.
-      if (layerId === 'suit_fire_lines') continue;
+      if (isSuitLines(layerId)) continue;
       if (layer.complete && layer.naturalWidth > 0 && layer.naturalHeight > 0) {
         const effect = clothingEffect(layerId);
-        const fullSuit = layerId === 'suit_fire';
+        // Цельный костюм рисуется в полных координатах кадра 402×600 и потому
+        // масштабируется как спрайт вместе с оружием, а не по видимым границам тела.
+        const fullSuit = isSuit(layerId);
         const suitPosition = fullSuit ? getHeldWeaponPosition(position, visible, characterImage.naturalWidth, characterImage.naturalHeight) : null;
         const drawLayer = () => suitPosition ? ctx.drawImage(layer, suitPosition.x, suitPosition.y, suitPosition.width, suitPosition.height) : ctx.drawImage(layer, visible.x, visible.y, visible.w, visible.h, position.x, position.y, position.width, position.height);
         if (effect) {

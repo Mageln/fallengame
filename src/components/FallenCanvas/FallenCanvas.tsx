@@ -401,7 +401,7 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
         onMouseLeave={handleMouseLeave}
         onWheel={handleWheel}
       />
-      {suitLinesRect && <img className={styles.suitLines} src="/characters/clothing/suit_fire_lines.webp" style={{ left: suitLinesRect.x, top: suitLinesRect.y, width: suitLinesRect.width, height: suitLinesRect.height }} alt="" aria-hidden="true" />}
+      {suitLinesRect && <img className={styles.suitLines} src={suitLinesRect.src} style={{ left: suitLinesRect.x, top: suitLinesRect.y, width: suitLinesRect.width, height: suitLinesRect.height }} alt="" aria-hidden="true" />}
       
       <Suspense fallback={null}>
       {/* Панель уведомлений (открывается кликом по колокольчику в верхней панели) */}

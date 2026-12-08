@@ -8,6 +8,7 @@ import { drawBackground } from './drawBackground';
 import type { Position } from './types';
 import { drawCharacter, getCharacterPosition, getHeldWeaponPosition } from './drawCharacter';
 import { suitLinesVisible } from './suitLines';
+import { isSuitLines } from '../../game/clothingVisuals';
 import { getVisibleBounds } from './iconBounds';
 import { updateParticles, drawParticles } from './particles';
 import { drawUI, ButtonPosition, ProfileData, UIFlags, BossData, MapRaid, RIGHT_PANEL_MAX_OFFSET, HoverAnim, BOSS_VISIBLE } from './drawUI';
@@ -259,12 +260,15 @@ export const useCanvas = (
     // Линии живут только на домашнем экране: бой (рейд, арена, миссия), карта,
     // профиль и окно комнаты рисуются поверх персонажа — иначе трещины висели бы
     // поверх чужого экрана в координатах комнаты.
-    const hasSuit = suitLinesVisible({ battle, showMap, showProfile, showBossModal, showRoomModal })
-      && clothingImages.some(image => image.dataset?.clothingId === 'suit_fire');
+    // Свечение любого надетого костюма живёт в своём файле, поэтому слой выбираем по id.
+    const suitLinesId = suitLinesVisible({ battle, showMap, showProfile, showBossModal, showRoomModal })
+      ? clothingImages.map(image => image.dataset?.clothingId ?? '').find(isSuitLines) : undefined;
+    const hasSuit = Boolean(suitLinesId);
     const rect = hasSuit && bounds && characterImage ? getHeldWeaponPosition(characterPosition, bounds, characterImage.naturalWidth, characterImage.naturalHeight) : null;
     const rounded = rect ? { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) } : null;
     const prev = suitRectRef.current;
-    if (JSON.stringify(prev) !== JSON.stringify(rounded)) { suitRectRef.current = rounded; setSuitLinesRect(rounded); }
+    const next = rounded ? { ...rounded, src: `/characters/clothing/${suitLinesId}.webp` } : null;
+    if (JSON.stringify(prev) !== JSON.stringify(next)) { suitRectRef.current = next; setSuitLinesRect(next); }
     
     updateParticles();
     drawParticles(ctx);
@@ -331,8 +335,9 @@ export const useCanvas = (
     needsRenderRef.current = false;
   }, [backgroundImage, characterImage, capImage, clothingImages, heldWeaponImage, icons, energy, maxEnergy, authority, spicki, bullets, gold, premiumGold, zhetons, tasks, appearanceColor, currentLocation, carLevel, level, districtName, playerName, avatarImage, showProfile, showBossModal, showMap, showRoomModal, unlockedRooms, battle, profileData, bosses, medkits, grenades, mapRaids, mapImage, topBarImage, bossImage, mapMessage, unreadNotifications, lockedRoomsRemain]);
 
-  const [suitLinesRect, setSuitLinesRect] = useState<Position | null>(null);
-  const suitRectRef = useRef<Position | null>(null);
+  // В rect лежит и путь к файлу свечения: у каждого костюма он свой.
+  const [suitLinesRect, setSuitLinesRect] = useState<(Position & { src: string }) | null>(null);
+  const suitRectRef = useRef<(Position & { src: string }) | null>(null);
 
   // Всегда актуальная версия render для обработчика кликов
   renderRef.current = render;
