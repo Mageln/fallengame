@@ -1,4 +1,4 @@
-import { SHOP_CLOTHING, SHOP_SUITS, SHOP_WEAPONS, clothingSlot, isLegacyClothingId } from './shopCatalog';
+import { SHOP_CLOTHING, SHOP_FREE_MODE, SHOP_SUITS, SHOP_WEAPONS, clothingSlot, isLegacyClothingId } from './shopCatalog';
 import { INVENTORY_SLOTS, INVENTORY_ITEMS, CRAFTING_RECIPES, DAILY_QUESTS, SHOP } from './constants';
 import { msg, recordClanEvent } from './reducerShared';
 import type { GameAction, GameState } from './types';
@@ -18,7 +18,8 @@ export const reduceInventory = (state: GameState, action: InventoryAction): Game
       if (clothing && isLegacyClothingId(clothing.item.id)) return msg(state, 'Эта одежда снята с продажи.');
       if (weapon && (state.weapon.id === action.itemId || state.storedWeapons.some((w) => w.id === action.itemId))) return msg(state, 'Оружие уже куплено.');
       if (clothing && (state.inventory.some((slot) => slot.itemId === action.itemId) || state.equipmentIds.includes(action.itemId))) return msg(state, 'Предмет уже куплен.');
-      if (clothing && state.inventory.length >= INVENTORY_SLOTS) return msg(state, 'Инвентарь заполнен.');
+      // В бесплатном тестовом режиме лимит инвентаря не мешает забирать предметы.
+      if (!SHOP_FREE_MODE && clothing && state.inventory.length >= INVENTORY_SLOTS) return msg(state, 'Инвентарь заполнен.');
       const cost = entry.price[action.currency];
       const balance = action.currency === 'gold' ? state.gold : state.premiumGold;
       if (!Number.isSafeInteger(balance) || balance < cost) return msg(state, action.currency === 'gold' ? 'Не хватает игровых припасов.' : 'Не хватает премиум-золота.');

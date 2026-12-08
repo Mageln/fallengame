@@ -4,9 +4,18 @@ import type { InventoryItem, Weapon } from './types';
 type Price = { gold: number; premium: number };
 export type ShopWeapon = { weapon: Weapon; image: string; price: Price };
 export type ClothingEffect = 'fire' | 'electric' | 'toxic' | 'cosmic';
+
+// ВРЕМЕННО: всё в магазине бесплатно (тестовый режим).
+// Чтобы вернуть цены, достаточно поставить false — цены и валюта берутся из каталога.
+export const SHOP_FREE_MODE = true;
+// Цена с учётом режима: в бесплатном режиме любая валюта стоит 0.
+export const shopPrice = (price: Price): Price => SHOP_FREE_MODE ? { gold: 0, premium: 0 } : price;
+// В бесплатном режиме предмет можно забрать любой из его валют.
+export const shopCurrencies = <T extends readonly ('gold' | 'premium')[]>(currencies: T): readonly ('gold' | 'premium')[] =>
+  SHOP_FREE_MODE ? (['gold', 'premium'] as const) : currencies;
 export type ShopClothing = { item: InventoryItem; slot: 'head' | 'body' | 'legs' | 'feet'; image: string; price: Price; currencies: readonly ('gold' | 'premium')[]; effect?: ClothingEffect };
 const weapon = (id: string, name: string, icon: string, type: Weapon['type'], damage: number, rarity: Weapon['rarity'], price: Price): ShopWeapon => ({
-  weapon: { id, name, icon, type, rarity, baseDamage: damage, attackSpeed: type === 'melee' ? 7 : 6, accuracy: type === 'melee' ? 0.82 : 0.8, critChance: 0.05, critDamage: 1.8, range: type === 'melee' ? 1 : 4, ammoType: type === 'melee' ? 'none' : 'bullets', ammoPerShot: type === 'melee' ? 0 : 1, durability: 100, maxDurability: 100, level: 0, upgraded: false, broken: false, mods: [] }, image: weaponImage(id) ?? `/icon/shop/${id}.svg`, price,
+  weapon: { id, name, icon, type, rarity, baseDamage: damage, attackSpeed: type === 'melee' ? 7 : 6, accuracy: type === 'melee' ? 0.82 : 0.8, critChance: 0.05, critDamage: 1.8, range: type === 'melee' ? 1 : 4, ammoType: type === 'melee' ? 'none' : 'bullets', ammoPerShot: type === 'melee' ? 0 : 1, durability: 100, maxDurability: 100, level: 0, upgraded: false, broken: false, mods: [] }, image: weaponImage(id) ?? `/icon/shop/${id}.svg`, price: shopPrice(price),
 });
 export const SHOP_WEAPONS: ShopWeapon[] = [
   weapon('shop_knuckles', 'Кастет выжившего', '👊', 'melee', 8, 'common', { gold: 250, premium: 20 }),
@@ -20,7 +29,7 @@ export const SHOP_WEAPONS: ShopWeapon[] = [
   weapon('shop_awp', 'AWP', '🎯', 'firearm', 38, 'epic', { gold: 3500, premium: 230 }),
 ];
 const clothing = (id: string, name: string, icon: string, slot: ShopClothing['slot'], stamina: number, damage: number, luck: number, rarity: InventoryItem['rarity'], price: Price, currencies: ShopClothing['currencies'] = ['gold', 'premium'], effect?: ClothingEffect): ShopClothing => ({
-  item: { id, name, icon, rarity, staminaBonus: stamina, damageBonus: damage, luckBonus: luck, costBullets: 0 }, slot, image: id === 'shop_cap' ? '/characters/survivor-cap-v2.png' : id.startsWith('mil_') ? `/characters/clothing/${id}.png` : `/icon/shop/${id}.svg`, price, currencies, effect,
+  item: { id, name, icon, rarity, staminaBonus: stamina, damageBonus: damage, luckBonus: luck, costBullets: 0 }, slot, image: id === 'shop_cap' ? '/characters/survivor-cap-v2.png' : id.startsWith('mil_') ? `/characters/clothing/${id}.png` : `/icon/shop/${id}.svg`, price: shopPrice(price), currencies: shopCurrencies(currencies), effect,
 });
 export const SHOP_CLOTHING: ShopClothing[] = [
   clothing('shop_cap', 'Кепка разведчика', '🧢', 'head', 8, 0, 12, 'common', { gold: 180, premium: 15 }),
@@ -58,10 +67,10 @@ export const isLegacyClothingId = (id: string): boolean => SHOP_CLOTHING.some(en
 export const shopClothingEntries = (): ShopClothing[] => SHOP_CLOTHING.filter(entry => entry.item.id.startsWith('mil_'));
 export const SHOP_SUITS = [{
   item: { id: 'suit_fire', name: 'Костюм «Пепельный страж»', icon: '🔥', rarity: 'epic', staminaBonus: 0, damageBonus: 0, luckBonus: 0, costBullets: 0 } as InventoryItem,
-  slot: 'suit' as const, image: '/characters/clothing/suit_fire_card.webp', price: { gold: 5000, premium: 300 }, currencies: ['gold', 'premium'] as const, effect: 'fire' as const,
+  slot: 'suit' as const, image: '/characters/clothing/suit_fire_card.webp', price: shopPrice({ gold: 5000, premium: 300 }), currencies: shopCurrencies(['gold', 'premium'] as const), effect: 'fire' as const,
 }, {
   item: { id: 'suit_oni', name: 'Костюм «Демон Они»', icon: '👹', rarity: 'legendary', staminaBonus: 0, damageBonus: 0, luckBonus: 0, costBullets: 0 } as InventoryItem,
-  slot: 'suit' as const, image: '/characters/clothing/suit_oni_card.webp', price: { gold: 6500, premium: 380 }, currencies: ['gold', 'premium'] as const, effect: 'fire' as const,
+  slot: 'suit' as const, image: '/characters/clothing/suit_oni_card.webp', price: shopPrice({ gold: 6500, premium: 380 }), currencies: shopCurrencies(['gold', 'premium'] as const), effect: 'fire' as const,
 }];
 export const clothingSlot = (id: string): ShopClothing['slot'] | 'suit' | undefined =>
   SHOP_SUITS.find((entry) => entry.item.id === id)?.slot ??
