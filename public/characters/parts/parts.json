@@ -34,6 +34,7 @@
     "head",
     "hand_right"
   ],
+  "weapon_layer": "Кисть с оружием — в самом файле оружия (/characters/weapons/<id>.png).",
   "suit_bands": {
     "torso": [
       0,
@@ -148,108 +149,6 @@
       "upper_arm_right": "/characters/parts/cloth_suit_fire_upper_arm_right.png",
       "forearm_right": "/characters/parts/cloth_suit_fire_forearm_right.png",
       "head": "/characters/parts/cloth_suit_fire_head.png"
-    }
-  },
-  "weapons": {
-    "akm_veteran": {
-      "hand": "/characters/parts/weapon_akm_veteran_hand_right.png",
-      "has_hand": true
-    },
-    "butcher_cleaver": {
-      "hand": "/characters/parts/weapon_butcher_cleaver_hand_right.png",
-      "has_hand": true
-    },
-    "cleaner_flamer": {
-      "hand": "/characters/parts/weapon_cleaner_flamer_hand_right.png",
-      "has_hand": true
-    },
-    "cold_dawn_katana": {
-      "hand": "/characters/parts/weapon_cold_dawn_katana_hand_right.png",
-      "has_hand": true
-    },
-    "fireman_axe": {
-      "hand": "/characters/parts/weapon_fireman_axe_hand_right.png",
-      "has_hand": true
-    },
-    "hedgehog_grenade": {
-      "hand": "/characters/parts/weapon_hedgehog_grenade_hand_right.png",
-      "has_hand": true
-    },
-    "molotov": {
-      "hand": "/characters/parts/weapon_molotov_hand_right.png",
-      "has_hand": true
-    },
-    "mosin_quiet": {
-      "hand": "/characters/parts/weapon_mosin_quiet_hand_right.png",
-      "has_hand": true
-    },
-    "nail_launcher": {
-      "hand": "/characters/parts/weapon_nail_launcher_hand_right.png",
-      "has_hand": true
-    },
-    "nailed_bat": {
-      "hand": "/characters/parts/weapon_nailed_bat_hand_right.png",
-      "has_hand": true
-    },
-    "pipe_shotgun": {
-      "hand": "/characters/parts/weapon_pipe_shotgun_hand_right.png",
-      "has_hand": true
-    },
-    "ppsh_violin": {
-      "hand": "/characters/parts/weapon_ppsh_violin_hand_right.png",
-      "has_hand": true
-    },
-    "rusty_crowbar": {
-      "hand": "/characters/parts/weapon_rusty_crowbar_hand_right.png",
-      "has_hand": true
-    },
-    "rusty_pistol": {
-      "hand": "/characters/parts/weapon_rusty_pistol_hand_right.png",
-      "has_hand": true
-    },
-    "sawed_off": {
-      "hand": "/characters/parts/weapon_sawed_off_hand_right.png",
-      "has_hand": true
-    },
-    "shop_awp": {
-      "hand": "/characters/parts/weapon_shop_awp_hand_right.png",
-      "has_hand": true
-    },
-    "shop_bat": {
-      "hand": "/characters/parts/weapon_shop_bat_hand_right.png",
-      "has_hand": true
-    },
-    "shop_branch": {
-      "hand": "/characters/parts/weapon_shop_branch_hand_right.png",
-      "has_hand": true
-    },
-    "shop_deagle": {
-      "hand": "/characters/parts/weapon_shop_deagle_hand_right.png",
-      "has_hand": true
-    },
-    "shop_knuckles": {
-      "hand": "/characters/parts/weapon_shop_knuckles_hand_right.png",
-      "has_hand": true
-    },
-    "shop_m4a4": {
-      "hand": "/characters/parts/weapon_shop_m4a4_hand_right.png",
-      "has_hand": true
-    },
-    "shop_pistol": {
-      "hand": "/characters/parts/weapon_shop_pistol_hand_right.png",
-      "has_hand": true
-    },
-    "shop_rifle": {
-      "hand": "/characters/parts/weapon_shop_rifle_hand_right.png",
-      "has_hand": true
-    },
-    "shop_smg": {
-      "hand": "/characters/parts/weapon_shop_smg_hand_right.png",
-      "has_hand": true
-    },
-    "urban_machete": {
-      "hand": "/characters/parts/weapon_urban_machete_hand_right.png",
-      "has_hand": true
     }
   },
   "clothing": {

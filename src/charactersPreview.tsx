@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { CharacterParts, WeaponHand } from './components/CharacterParts';
+import { CharacterParts } from './components/CharacterParts';
 import { HeldWeapon } from './components/HeldWeapon';
 import './style/CharactersPreview.scss';
 
@@ -16,7 +16,6 @@ const WeaponCard = ({ id }: { id: string }) => <div className="card">
   <div className="frame"><div className="sprite">
     <CharacterParts equipmentIds={['suit_oni']} className="body" />
     <HeldWeapon weaponId={id} className="overlay" />
-    <WeaponHand weaponId={id} className="overlay" />
   </div></div>
   <span>{id}</span>
 </div>;
@@ -25,7 +24,6 @@ const ClothCard = ({ name, ids }: { name: string; ids: string[] }) => <div class
   <div className="frame"><div className="sprite">
     <CharacterParts equipmentIds={ids} className="body" />
     <HeldWeapon weaponId="shop_pistol" className="overlay" />
-    <WeaponHand weaponId="shop_pistol" className="overlay" />
   </div></div>
   <span>{name}</span>
 </div>;

@@ -4,7 +4,6 @@
 // (это проверяет tests/character-parts.test.mjs).
 import { CLOTHING_PARTS, SUIT_PARTS } from './clothingParts';
 import { SUIT_IDS } from './clothingVisuals';
-import { heldWeaponPath } from './heldWeapon';
 
 export type CharacterPart =
   | 'torso'
@@ -19,11 +18,10 @@ export type CharacterPart =
   | 'hand_left'
   | 'upper_arm_right'
   | 'forearm_right'
-  | 'hand_right'
   | 'head';
 
-// Кисть правой руки приходит из файла оружия и рисуется поверх рукава и оружия,
-// поэтому в общий порядок деталей она не входит.
+// Правая кисть не деталь тела: она нарисована в файле оружия вместе с хватом,
+// поэтому оружие кладётся на персонажа цельным слоем.
 export const CHARACTER_PART_ORDER: readonly CharacterPart[] = [
   'torso',
   'thigh_left',
@@ -72,9 +70,6 @@ export const garmentPartPath = (itemId: string, part: CharacterPart): string =>
 
 export const bodyPartPath = (part: CharacterPart): string => `/characters/parts/${part}.png`;
 
-// Кисть под конкретное оружие: у каждого ствола свой хват.
-export const weaponHandPath = (weaponId: string): string | undefined =>
-  heldWeaponPath(weaponId) ? `/characters/parts/weapon_${weaponId}_hand_right.png` : undefined;
 
 export const bodyLayers = (): CharacterLayer[] =>
   CHARACTER_PART_ORDER.map(part => ({ part, src: bodyPartPath(part) }));
@@ -95,11 +90,6 @@ export const clothingLayers = (equipmentIds: readonly string[]): CharacterLayer[
     }
   }
   return layers;
-};
-
-export const weaponHandLayer = (weaponId: string): CharacterLayer | undefined => {
-  const src = weaponHandPath(weaponId);
-  return src ? { part: 'hand_right', src } : undefined;
 };
 
 // Полный порядок отрисовки: тело, одежда, потом оружие и кисть с оружием.

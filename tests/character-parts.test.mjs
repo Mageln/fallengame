@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
 const {
   CHARACTER_PART_ORDER, CHARACTER_JOINTS, SUIT_PART_BANDS,
-  bodyPartPath, bodyLayers, clothingLayers, weaponHandPath, weaponHandLayer, characterLayers,
+  bodyPartPath, bodyLayers, clothingLayers, characterLayers,
 } = await vite.ssrLoadModule('/src/game/characterParts.ts');
 const { SUIT_IDS } = await vite.ssrLoadModule('/src/game/clothingVisuals.ts');
 const { SHOP_CLOTHING, SHOP_SUITS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
@@ -29,9 +29,9 @@ const fullSize = async (path, label) => {
 test('character model is split into separate body parts drawn in a fixed order', async () => {
   assert.equal(CHARACTER_PART_ORDER.length, 13);
   assert.equal(new Set(CHARACTER_PART_ORDER).size, CHARACTER_PART_ORDER.length);
-  // Кисть правой руки приходит из файла оружия, поэтому в общий порядок не входит.
+  // Правой кисти среди деталей тела нет: она нарисована в файле оружия.
   assert.ok(!CHARACTER_PART_ORDER.includes('hand_right'));
-  for (const part of [...CHARACTER_PART_ORDER, 'hand_right']) {
+  for (const part of CHARACTER_PART_ORDER) {
     await fullSize(bodyPartPath(part), part);
   }
   assert.equal(bodyLayers().length, CHARACTER_PART_ORDER.length);
@@ -47,20 +47,18 @@ test('joints stay inside the 402×600 frame', () => {
   }
 });
 
-test('the arm holding a weapon has its own shoulder, forearm and hand for every weapon', async () => {
+test('weapon sprite already contains the hand, so it fits the arm without a separate hand layer', async () => {
   const all = [...WEAPONS, ...SHOP_WEAPONS.map(entry => entry.weapon)];
   assert.equal(all.length, 25);
+  const { heldWeaponPath } = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
   for (const weapon of all) {
-    const hand = weaponHandPath(weapon.id);
-    assert.ok(hand, weapon.id);
-    await fullSize(hand, `${weapon.id} hand`);
-    const layer = weaponHandLayer(weapon.id);
-    assert.equal(layer.part, 'hand_right');
-    // Файл оружия остаётся на месте: ствол лежит в тех же координатах, что и кисть.
-    await fullSize(`/characters/weapons/${weapon.id}.png`, weapon.id);
+    const path = heldWeaponPath(weapon.id);
+    assert.ok(path, weapon.id);
+    // Оружие лежит в полном кадре вместе с кистью — отдельного слоя кисти нет.
+    await fullSize(path, weapon.id);
+    // Отдельные файлы кисти не должны появляться снова: они давали шов на рукаве.
+    await assert.rejects(readFile(`public/characters/parts/weapon_${weapon.id}_hand_right.png`), undefined, weapon.id);
   }
-  assert.equal(weaponHandPath('__proto__'), undefined);
-  assert.equal(weaponHandPath('../weapon'), undefined);
 });
 
 test('both suits are cut into the same parts as the body, so sleeves follow the arm', async () => {
@@ -131,16 +129,12 @@ test('parts are drawn in the same frame as a whole sprite, so the character is n
 });
 
 test('body parts are composited into one layer before scaling, so joints show no seams', async () => {
-  const { compositeParts, isWeaponHand, PART_FRAME_WIDTH, PART_FRAME_HEIGHT } = await vite.ssrLoadModule('/src/components/partComposite.ts');
+  const { compositeParts, PART_FRAME_WIDTH, PART_FRAME_HEIGHT } = await vite.ssrLoadModule('/src/components/partComposite.ts');
   const image = () => ({ complete: true, naturalWidth: 402, naturalHeight: 600 });
   const torso = { image: image(), part: 'torso' };
   const head = { image: image(), part: 'head' };
-  const hand = { image: image(), part: 'hand_right' };
   // В node нет canvas: функция обязана вернуть null, а не упасть.
   assert.equal(compositeParts([torso, head]), null);
-  // Кисть с оружием не входит в общий слой — она рисуется поверх оружия.
-  assert.equal(isWeaponHand(hand), true);
-  assert.equal(isWeaponHand(torso), false);
   assert.equal(PART_FRAME_WIDTH, 402);
   assert.equal(PART_FRAME_HEIGHT, 600);
 });

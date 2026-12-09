@@ -1,5 +1,5 @@
 import { characterSpritePath, heldWeaponPath } from '../../game/heldWeapon';
-import { characterLayers, weaponHandLayer } from '../../game/characterParts';
+import { characterLayers } from '../../game/characterParts';
 import type { PartImage } from './drawCharacter';
 import { clothingVisualPath, equippedClothingVisuals, hasEquippedSuit } from '../../game/clothingVisuals';
 import React, { Suspense, lazy, useState, useEffect, useCallback } from "react";
@@ -165,10 +165,10 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
     return () => { image.onload = null; image.onerror = null; };
   }, [state.weapon.id]);
 
-  const partsKey = [...characterLayers(state.equipmentIds).map(layer => layer.src), weaponHandLayer(state.weapon.id)?.src ?? ''].join(',');
+  const partsKey = characterLayers(state.equipmentIds).map(layer => layer.src).join(',');
   useEffect(() => {
     let cancelled = false;
-    const layers = [...characterLayers(state.equipmentIds), weaponHandLayer(state.weapon.id)].filter(Boolean) as { part: string; src: string }[];
+    const layers = characterLayers(state.equipmentIds);
     Promise.all(layers.map(layer => new Promise<PartImage | null>(resolve => {
       const image = new Image();
       image.onload = () => resolve({ image, part: layer.part });

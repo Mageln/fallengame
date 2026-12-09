@@ -1,7 +1,7 @@
 import { Leaderboard } from '../components/Leaderboard';
 import { hasEquippedSuit } from '../game/clothingVisuals';
 import { HeldWeapon } from '../components/HeldWeapon';
-import { CharacterParts, WeaponHand } from '../components/CharacterParts';
+import { CharacterParts } from '../components/CharacterParts';
 import { ResourceIcon, ResourceText } from '../components/ResourceIcon';
 import { useEffect, useState } from 'react';
 import { getArenaArt, isEnraged } from '../game/enemyArt';
@@ -42,7 +42,7 @@ export const Arena = ({ onClose }: { onClose: () => void }) => {
         </article>)}</div>
       </> : <>
         <div className={styles.arena}>
-          <div><div className={styles.playerPortrait}><div className={styles.characterSprite}><CharacterParts equipmentIds={state.equipmentIds} className={styles.characterImage} />{!hasEquippedSuit(state.equipmentIds) && state.equipmentIds.includes('shop_cap') && <img className={styles.capOverlay} src="/characters/survivor-cap-v2.png" alt="" />}<HeldWeapon weaponId={state.weapon.id} className={styles.clothingOverlay} /><WeaponHand weaponId={state.weapon.id} className={styles.clothingOverlay} /></div></div><strong>{state.playerName || 'Выживший'}</strong><span>❤️ {battle.playerHp}/{battle.playerMaxHp}</span><progress max={battle.playerMaxHp} value={battle.playerHp} aria-label="Ваше здоровье"/><span className={styles.energyLabel}><ResourceIcon name="energy" /> {battle.energy}/{BOSS_ENERGY_MAX}</span><progress className={styles.bossEnergy} max={BOSS_ENERGY_MAX} value={battle.energy} aria-label="Боевая энергия" /></div>
+          <div><div className={styles.playerPortrait}><div className={styles.characterSprite}><CharacterParts equipmentIds={state.equipmentIds} className={styles.characterImage} />{!hasEquippedSuit(state.equipmentIds) && state.equipmentIds.includes('shop_cap') && <img className={styles.capOverlay} src="/characters/survivor-cap-v2.png" alt="" />}<HeldWeapon weaponId={state.weapon.id} className={styles.clothingOverlay} /></div></div><strong>{state.playerName || 'Выживший'}</strong><span>❤️ {battle.playerHp}/{battle.playerMaxHp}</span><progress max={battle.playerMaxHp} value={battle.playerHp} aria-label="Ваше здоровье"/><span className={styles.energyLabel}><ResourceIcon name="energy" /> {battle.energy}/{BOSS_ENERGY_MAX}</span><progress className={styles.bossEnergy} max={BOSS_ENERGY_MAX} value={battle.energy} aria-label="Боевая энергия" /></div>
           <div className={styles.arenaStatus}><strong>ПРОТИВ БОТА</strong>{enraged && <strong className={styles.rageBadge} role="status">🔥 ЯРОСТЬ</strong>}<span>Ход {battle.turn}</span><span>Каждое действие вызывает ответ противника.</span></div>
           <div><div className={`${styles.enemyStage} ${enraged ? styles.enraged : ''}`}><img className={styles.enemyFull} src={enraged ? getArenaArt(battle.opponentId).enraged : getArenaArt(battle.opponentId).normal} alt={`${battle.opponentName}, ${enraged ? 'фаза ярости' : 'обычная фаза'}`} /></div><strong>{battle.opponentName}</strong><span>❤️ {battle.opponentHp}/{battle.opponentMaxHp}</span><progress max={battle.opponentMaxHp} value={battle.opponentHp} aria-label="Здоровье противника" /></div>
         </div>

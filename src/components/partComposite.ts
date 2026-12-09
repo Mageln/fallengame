@@ -19,9 +19,6 @@ export const canCompositeParts = (): boolean =>
 const usable = (image: HTMLImageElement | null | undefined): image is HTMLImageElement =>
   Boolean(image && image.complete && image.naturalWidth > 0 && image.naturalHeight > 0);
 
-// Кисть с оружием рисуется поверх оружия, поэтому в общий слой она не входит.
-export const isWeaponHand = (layer: PartImage): boolean => layer.part === 'hand_right';
-
 export const compositeParts = (layers: readonly PartImage[], filter?: (layer: PartImage) => boolean): HTMLCanvasElement | null => {
   if (!canCompositeParts()) return null;
   const selected = filter ? layers.filter(filter) : layers;

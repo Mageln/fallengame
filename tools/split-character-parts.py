@@ -269,33 +269,9 @@ def main():
     for name in PART_ORDER:
         save(pixels, masks[name], name)
 
-    # Правая кисть: у тела её нет (культя), берём кисть персонажа из pers1.
-    full = np.array(Image.open(BODY_FULL).convert('RGBA'))
-    box = np.zeros(full.shape[:2], bool)
-    box[286:352, 238:292] = True
-    fist = skin_mask(full) & box
-    save(full, fist, 'hand_right')
-
-    # Рука под каждое оружие: кисть из файла оружия становится отдельной деталью.
-    arms = {}
-    for path in sorted(WEAPONS.glob('*.png')):
-        weapon_id = path.stem
-        weapon_pixels = np.array(Image.open(path).convert('RGBA'))
-        hand = hand_mask(weapon_pixels)
-        # Верх кисти в файле обрезан ровно — растворяем его в рукаве, иначе виден шов.
-        rows = np.nonzero(hand.any(axis=1))[0]
-        top = int(rows.min()) if len(rows) else 0
-        feather = np.ones(hand.shape[0], np.float32)
-        for offset in range(5):
-            feather[top + offset] = 0.25 + 0.15 * offset
-        layer = weapon_pixels.copy()
-        layer[~hand] = [0, 0, 0, 0]
-        layer[..., 3] = (layer[..., 3] * feather[:, None]).astype('uint8')
-        Image.fromarray(layer, 'RGBA').save(OUT / f'weapon_{weapon_id}_hand_right.png')
-        arms[weapon_id] = {
-            'hand': f'/characters/parts/weapon_{weapon_id}_hand_right.png',
-            'has_hand': bool(hand.sum() > 120),
-        }
+    # Правая кисть отдельной деталью не режется: она нарисована прямо в файле
+    # оружия вместе с хватом. Вырезанная кисть давала видимый стык с рукавом и
+    # «приклеенный» вид, поэтому оружие кладётся на персонажа цельным слоем.
 
     # Костюмы: цельный арт режется теми же деталями, что и тело.
     suits = {}
@@ -337,6 +313,7 @@ def main():
                  'те же имена деталей, поэтому меняются вместе с рукой.'),
         'order': PART_ORDER,
         'parts': ALL_PARTS,
+        'weapon_layer': 'Кисть с оружием — в самом файле оружия (/characters/weapons/<id>.png).',
         'suit_bands': {name: list(band) for name, band in SUIT_BANDS.items()},
         'joints': {
             'neck': [181, 112], 'shoulder_left': [186, 175], 'elbow_left': [184, 252], 'wrist_left': [180, 302],
@@ -346,7 +323,6 @@ def main():
         },
         'body': {name: f'/characters/parts/{name}.png' for name in ALL_PARTS},
         'suits': suits,
-        'weapons': arms,
         'clothing': clothing,
     }
     (OUT / 'parts.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')

@@ -1,5 +1,5 @@
 import { clothingEffect, isSuit, isSuitLines, EFFECT_COLORS } from '../../game/clothingVisuals';
-import { compositeParts, isWeaponHand } from '../partComposite';
+import { compositeParts } from '../partComposite';
 import type { PartImage } from '../partComposite';
 export type { PartImage };
 import { Position } from './types';
@@ -62,7 +62,7 @@ export const drawCharacter = (
     const frame = fullFrame();
     // Тело и одежда склеиваются в натуральном размере и масштабируются одним слоем,
     // иначе на стыках деталей просвечивают тонкие линии.
-    const bodyComposite = compositeParts(partLayers, layer => !isWeaponHand(layer));
+    const bodyComposite = compositeParts(partLayers);
     if (bodyComposite) {
       ctx.drawImage(bodyComposite, frame.x, frame.y, frame.width, frame.height);
     } else {

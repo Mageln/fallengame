@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { bodyLayers, clothingLayers, weaponHandPath } from '../game/characterParts';
+import { bodyLayers, clothingLayers } from '../game/characterParts';
 import { compositeParts } from './partComposite';
 import type { PartImage } from './partComposite';
 import './ClothingLayers.scss';
@@ -36,10 +36,4 @@ export const CharacterParts = ({ equipmentIds, className }: { equipmentIds: read
   const sources = [...bodyLayers(), ...clothingLayers(equipmentIds)].map(layer => layer.src);
   const url = useComposite(sources);
   return url ? <img className={`partLayer ${className}`} src={url} alt="" aria-hidden="true" /> : null;
-};
-
-// Кисть под оружие: у каждого ствола свой хват, поэтому кисть рисуется поверх оружия.
-export const WeaponHand = ({ weaponId, className }: { weaponId: string; className: string }) => {
-  const src = weaponHandPath(weaponId);
-  return src ? <img className={`partLayer ${className}`} src={src} alt="" aria-hidden="true" /> : null;
 };
