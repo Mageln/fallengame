@@ -1,4 +1,7 @@
 import { clothingEffect, isSuit, isSuitLines, EFFECT_COLORS } from '../../game/clothingVisuals';
+import { compositeParts, isWeaponHand } from '../partComposite';
+import type { PartImage } from '../partComposite';
+export type { PartImage };
 import { Position } from './types';
 import { getVisibleBounds, type IconBounds } from './iconBounds';
 
@@ -37,10 +40,6 @@ export const getHeldWeaponPosition = (position: Position, visible: IconBounds, i
 // Границы силуэта персонажа в кадре 402×600 — используются, когда спрайт ещё не загружен.
 const PART_VISIBLE = { x: 70, y: 22, w: 222, h: 578 };
 
-export interface PartImage {
-  image: HTMLImageElement;
-  part: string;
-}
 
 export const drawCharacter = (
   ctx: CanvasRenderingContext2D,
@@ -61,7 +60,14 @@ export const drawCharacter = (
   const fullFrame = () => getHeldWeaponPosition(position, visible, 402, 600);
   if (partLayers.length && partLayers.every(layer => usable(layer.image))) {
     const frame = fullFrame();
-    for (const layer of partLayers) ctx.drawImage(layer.image, frame.x, frame.y, frame.width, frame.height);
+    // Тело и одежда склеиваются в натуральном размере и масштабируются одним слоем,
+    // иначе на стыках деталей просвечивают тонкие линии.
+    const bodyComposite = compositeParts(partLayers, layer => !isWeaponHand(layer));
+    if (bodyComposite) {
+      ctx.drawImage(bodyComposite, frame.x, frame.y, frame.width, frame.height);
+    } else {
+      for (const layer of partLayers) ctx.drawImage(layer.image, frame.x, frame.y, frame.width, frame.height);
+    }
     if (usable(heldWeaponImage)) {
       ctx.drawImage(heldWeaponImage, frame.x, frame.y, frame.width, frame.height);
     }

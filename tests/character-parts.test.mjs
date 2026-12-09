@@ -129,3 +129,18 @@ test('parts are drawn in the same frame as a whole sprite, so the character is n
   assert.ok(Math.abs(frame.width / 402 * realSilhouette.w - position.width) < 0.01, 'ширина персонажа сохраняется');
   assert.ok(Math.abs(frame.height / 600 * realSilhouette.h - position.height) < 0.01, 'высота персонажа сохраняется');
 });
+
+test('body parts are composited into one layer before scaling, so joints show no seams', async () => {
+  const { compositeParts, isWeaponHand, PART_FRAME_WIDTH, PART_FRAME_HEIGHT } = await vite.ssrLoadModule('/src/components/partComposite.ts');
+  const image = () => ({ complete: true, naturalWidth: 402, naturalHeight: 600 });
+  const torso = { image: image(), part: 'torso' };
+  const head = { image: image(), part: 'head' };
+  const hand = { image: image(), part: 'hand_right' };
+  // В node нет canvas: функция обязана вернуть null, а не упасть.
+  assert.equal(compositeParts([torso, head]), null);
+  // Кисть с оружием не входит в общий слой — она рисуется поверх оружия.
+  assert.equal(isWeaponHand(hand), true);
+  assert.equal(isWeaponHand(torso), false);
+  assert.equal(PART_FRAME_WIDTH, 402);
+  assert.equal(PART_FRAME_HEIGHT, 600);
+});
