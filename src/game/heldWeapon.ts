@@ -13,3 +13,8 @@ export const heldWeaponPath = (id: string): string | undefined =>
 // Для известного оружия вместо исходной кисти используется кисть в слое с оружием.
 export const characterSpritePath = (weaponId: string): string =>
   heldWeaponPath(weaponId) ? '/characters/survivor-no-right-hand.png' : '/pers1.png';
+
+// Превью для карточки магазина: тот же файл, обрезанный по содержимому —
+// в кадре остаются нарисованная кисть и ствол, видно посадку в руке.
+export const heldWeaponPreviewPath = (id: string): string | undefined =>
+  heldWeaponPath(id) ? `/characters/weapons/hand/${id}.png` : undefined;

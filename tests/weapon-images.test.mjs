@@ -10,6 +10,7 @@ after(() => vite.close());
 const { SHOP_WEAPONS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
 const { WEAPONS } = await vite.ssrLoadModule('/src/game/constants.ts');
 const { weaponImage } = await vite.ssrLoadModule('/src/game/weaponImages.ts');
+const { heldWeaponPreviewPath } = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
 const { WeaponImage } = await vite.ssrLoadModule('/src/components/WeaponImage.tsx');
 const { StoreModal } = await vite.ssrLoadModule('/src/panels/Store.tsx');
 const { GameContext } = await vite.ssrLoadModule('/src/game/GameContext.tsx');
@@ -32,11 +33,18 @@ test('weapon component displays its picture and keeps a fallback for unknown sav
   assert.match(fallback, /Неизвестное оружие/); assert.match(fallback, /⚔/);
 });
 
-test('shop displays new images and legacy owned weapons without changing the game state', () => {
+test('shop displays new images and legacy owned weapons without changing the game state', async () => {
   const state = createInitialState();
   state.storedWeapons = [WEAPONS.find(w => w.id === 'rusty_crowbar')];
   const before = JSON.stringify(state);
   const html = renderToStaticMarkup(React.createElement(GameContext.Provider, { value: { state, dispatch: () => {}, derived: {}, vkUser: null, isLoading: false, serverMode: false } }, React.createElement(StoreModal, { onClose: () => {} })));
-  for (const item of SHOP_WEAPONS) assert.ok(html.includes(item.image));
+  // В магазине карточка оружия показывает руку с оружием, а не плоскую иконку:
+  // так видно, как ствол сидит в руке при надевании.
+  for (const item of SHOP_WEAPONS) {
+    const preview = heldWeaponPreviewPath(item.weapon.id);
+    assert.ok(preview, item.weapon.id);
+    assert.ok(html.includes(preview), item.weapon.id);
+    await access(`public${preview}`);
+  }
   assert.ok(html.includes('/weapon/rusty_crowbar.jpg')); assert.equal(JSON.stringify(state), before);
 });

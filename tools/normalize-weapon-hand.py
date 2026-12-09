@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 WEAPONS = ROOT / 'public/characters/weapons'
 
 # Запястье правой руки персонажа: срез детали forearm_right и её центр.
-ARM_TOP = 300
-ARM_CENTER_X = 266.5
+ARM_TOP = 302
+ARM_CENTER_X = 273.0
 MIN_BLOB = 300
 
 
