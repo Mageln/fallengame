@@ -31,8 +31,7 @@
     "hand_left",
     "upper_arm_right",
     "forearm_right",
-    "head",
-    "hand_right"
+    "head"
   ],
   "weapon_layer": "Кисть с оружием — в самом файле оружия (/characters/weapons/<id>.png).",
   "suit_bands": {
@@ -116,8 +115,7 @@
     "hand_left": "/characters/parts/hand_left.png",
     "upper_arm_right": "/characters/parts/upper_arm_right.png",
     "forearm_right": "/characters/parts/forearm_right.png",
-    "head": "/characters/parts/head.png",
-    "hand_right": "/characters/parts/hand_right.png"
+    "head": "/characters/parts/head.png"
   },
   "suits": {
     "suit_oni": {

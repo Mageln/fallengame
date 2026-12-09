@@ -36,7 +36,7 @@ PART_ORDER = [
     'upper_arm_right', 'forearm_right',
     'head',
 ]
-ALL_PARTS = PART_ORDER + ['hand_right']
+ALL_PARTS = PART_ORDER
 SUIT_BANDS = {'torso': (0, 345), 'legs': (345, 566), 'feet': (566, 600)}
 
 # Вертикальные границы деталей руки с оружием.
@@ -121,7 +121,6 @@ def part_masks(alpha, bounds=None, cuts=None):
         'hand_left': (yy >= 300) & (xx < a),
         'upper_arm_right': (yy >= ARM_BANDS['upper_arm_right'][0]) & (yy < ARM_BANDS['upper_arm_right'][1]) & (xx > t),
         'forearm_right': (yy >= ARM_BANDS['forearm_right'][0]) & (yy < ARM_BANDS['forearm_right'][1]) & (xx > t),
-        'hand_right': np.zeros((h, w), bool),
         'thigh_left': (yy >= 330) & (yy < 458) & side,
         'thigh_right': (yy >= 330) & (yy < 458) & ~side,
         'shin_left': (yy >= 446) & (yy < 570) & side,

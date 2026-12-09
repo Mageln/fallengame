@@ -16,7 +16,6 @@ export type GarmentPart =
   | 'upper_arm_right'
   | 'forearm_right'
   | 'head'
-  | 'hand_right'
   | 'cuff';
 
 export const CLOTHING_PARTS: Record<string, readonly GarmentPart[]> = {
