@@ -1,4 +1,6 @@
 import { characterSpritePath, heldWeaponPath } from '../../game/heldWeapon';
+import { characterLayers, weaponHandLayer } from '../../game/characterParts';
+import type { PartImage } from './drawCharacter';
 import { clothingVisualPath, equippedClothingVisuals, hasEquippedSuit } from '../../game/clothingVisuals';
 import React, { Suspense, lazy, useState, useEffect, useCallback } from "react";
 import styles from "../../style/PrisonCanvas/PrisonCanvas.module.scss";
@@ -131,6 +133,8 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
   const [clothingImages, setClothingImages] = useState<HTMLImageElement[]>([]);
   const [capImage, setCapImage] = useState<HTMLImageElement | null>(null);
   const [characterImage, setCharacterImage] = useState<HTMLImageElement | null>(null);
+  // Персонаж рисуется из деталей: тело + одежда, сверху оружие и кисть с оружием.
+  const [partLayers, setPartLayers] = useState<PartImage[]>([]);
   const [mapImage, setMapImage] = useState<HTMLImageElement | null>(null);
   const [topBarImage, setTopBarImage] = useState<HTMLImageElement | null>(null);
   // Спрайт босса для окна боя
@@ -160,6 +164,24 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
     image.src = path;
     return () => { image.onload = null; image.onerror = null; };
   }, [state.weapon.id]);
+
+  const partsKey = [...characterLayers(state.equipmentIds).map(layer => layer.src), weaponHandLayer(state.weapon.id)?.src ?? ''].join(',');
+  useEffect(() => {
+    let cancelled = false;
+    const layers = [...characterLayers(state.equipmentIds), weaponHandLayer(state.weapon.id)].filter(Boolean) as { part: string; src: string }[];
+    Promise.all(layers.map(layer => new Promise<PartImage | null>(resolve => {
+      const image = new Image();
+      image.onload = () => resolve({ image, part: layer.part });
+      image.onerror = () => resolve(null);
+      image.src = layer.src;
+    }))).then(loaded => {
+      if (cancelled) return;
+      const ready = loaded.filter((layer): layer is PartImage => layer !== null);
+      // Если детали не догрузились, показываем цельный спрайт — портрет без дыр.
+      setPartLayers(ready.length === layers.length ? ready : []);
+    });
+    return () => { cancelled = true; };
+  }, [partsKey]);
 
   const clothingKey = equippedClothingVisuals(state.equipmentIds).join(',');
   useEffect(() => {
@@ -387,7 +409,8 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
     state.equipmentIds.includes('shop_cap') && !hasEquippedSuit(state.equipmentIds) ? capImage : null,
     () => setShowCasino(true),
     clothingImages,
-    heldWeapon?.id === state.weapon.id ? heldWeapon.image : null
+    heldWeapon?.id === state.weapon.id ? heldWeapon.image : null,
+    partLayers
   );
 
   return (

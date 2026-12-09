@@ -2,7 +2,7 @@
   "source": "/characters/survivor-no-right-hand.png",
   "width": 402,
   "height": 600,
-  "note": "Детали тела вырезаны из одного спрайта по суставам; костюмы — по границам одежды.",
+  "note": "Детали в координатах кадра 402×600. У руки с оружием три части: плечо, предплечье и кисть; кисть своя у каждого оружия. Одежда и костюмы носят те же имена деталей, поэтому меняются вместе с рукой.",
   "order": [
     "torso",
     "thigh_left",
@@ -12,10 +12,42 @@
     "foot_left",
     "foot_right",
     "upper_arm_left",
-    "forearm_hand_left",
+    "forearm_left",
+    "hand_left",
     "upper_arm_right",
+    "forearm_right",
     "head"
   ],
+  "parts": [
+    "torso",
+    "thigh_left",
+    "thigh_right",
+    "shin_left",
+    "shin_right",
+    "foot_left",
+    "foot_right",
+    "upper_arm_left",
+    "forearm_left",
+    "hand_left",
+    "upper_arm_right",
+    "forearm_right",
+    "head",
+    "hand_right"
+  ],
+  "suit_bands": {
+    "torso": [
+      0,
+      345
+    ],
+    "legs": [
+      345,
+      566
+    ],
+    "feet": [
+      566,
+      600
+    ]
+  },
   "joints": {
     "neck": [
       181,
@@ -31,15 +63,19 @@
     ],
     "wrist_left": [
       180,
-      322
+      302
     ],
     "shoulder_right": [
       200,
       175
     ],
-    "stump_right": [
-      277,
-      310
+    "elbow_right": [
+      262,
+      268
+    ],
+    "wrist_right": [
+      258,
+      330
     ],
     "hip_left": [
       146,
@@ -75,34 +111,288 @@
     "foot_left": "/characters/parts/foot_left.png",
     "foot_right": "/characters/parts/foot_right.png",
     "upper_arm_left": "/characters/parts/upper_arm_left.png",
-    "forearm_hand_left": "/characters/parts/forearm_hand_left.png",
+    "forearm_left": "/characters/parts/forearm_left.png",
+    "hand_left": "/characters/parts/hand_left.png",
     "upper_arm_right": "/characters/parts/upper_arm_right.png",
-    "head": "/characters/parts/head.png"
+    "forearm_right": "/characters/parts/forearm_right.png",
+    "head": "/characters/parts/head.png",
+    "hand_right": "/characters/parts/hand_right.png"
   },
   "suits": {
     "suit_oni": {
-      "torso": "/characters/parts/suit_oni_torso.png",
-      "legs": "/characters/parts/suit_oni_legs.png",
-      "feet": "/characters/parts/suit_oni_feet.png"
+      "torso": "/characters/parts/cloth_suit_oni_torso.png",
+      "thigh_left": "/characters/parts/cloth_suit_oni_thigh_left.png",
+      "thigh_right": "/characters/parts/cloth_suit_oni_thigh_right.png",
+      "shin_left": "/characters/parts/cloth_suit_oni_shin_left.png",
+      "shin_right": "/characters/parts/cloth_suit_oni_shin_right.png",
+      "foot_left": "/characters/parts/cloth_suit_oni_foot_left.png",
+      "foot_right": "/characters/parts/cloth_suit_oni_foot_right.png",
+      "upper_arm_left": "/characters/parts/cloth_suit_oni_upper_arm_left.png",
+      "forearm_left": "/characters/parts/cloth_suit_oni_forearm_left.png",
+      "hand_left": "/characters/parts/cloth_suit_oni_hand_left.png",
+      "upper_arm_right": "/characters/parts/cloth_suit_oni_upper_arm_right.png",
+      "forearm_right": "/characters/parts/cloth_suit_oni_forearm_right.png",
+      "head": "/characters/parts/cloth_suit_oni_head.png"
     },
     "suit_fire": {
-      "torso": "/characters/parts/suit_fire_torso.png",
-      "legs": "/characters/parts/suit_fire_legs.png",
-      "feet": "/characters/parts/suit_fire_feet.png"
+      "torso": "/characters/parts/cloth_suit_fire_torso.png",
+      "thigh_left": "/characters/parts/cloth_suit_fire_thigh_left.png",
+      "thigh_right": "/characters/parts/cloth_suit_fire_thigh_right.png",
+      "shin_left": "/characters/parts/cloth_suit_fire_shin_left.png",
+      "shin_right": "/characters/parts/cloth_suit_fire_shin_right.png",
+      "foot_left": "/characters/parts/cloth_suit_fire_foot_left.png",
+      "foot_right": "/characters/parts/cloth_suit_fire_foot_right.png",
+      "upper_arm_left": "/characters/parts/cloth_suit_fire_upper_arm_left.png",
+      "forearm_left": "/characters/parts/cloth_suit_fire_forearm_left.png",
+      "hand_left": "/characters/parts/cloth_suit_fire_hand_left.png",
+      "upper_arm_right": "/characters/parts/cloth_suit_fire_upper_arm_right.png",
+      "forearm_right": "/characters/parts/cloth_suit_fire_forearm_right.png",
+      "head": "/characters/parts/cloth_suit_fire_head.png"
     }
   },
-  "suit_bands": {
-    "torso": [
-      0,
-      345
-    ],
-    "legs": [
-      345,
-      566
-    ],
-    "feet": [
-      566,
-      600
-    ]
+  "weapons": {
+    "akm_veteran": {
+      "hand": "/characters/parts/weapon_akm_veteran_hand_right.png",
+      "has_hand": true
+    },
+    "butcher_cleaver": {
+      "hand": "/characters/parts/weapon_butcher_cleaver_hand_right.png",
+      "has_hand": true
+    },
+    "cleaner_flamer": {
+      "hand": "/characters/parts/weapon_cleaner_flamer_hand_right.png",
+      "has_hand": true
+    },
+    "cold_dawn_katana": {
+      "hand": "/characters/parts/weapon_cold_dawn_katana_hand_right.png",
+      "has_hand": true
+    },
+    "fireman_axe": {
+      "hand": "/characters/parts/weapon_fireman_axe_hand_right.png",
+      "has_hand": true
+    },
+    "hedgehog_grenade": {
+      "hand": "/characters/parts/weapon_hedgehog_grenade_hand_right.png",
+      "has_hand": true
+    },
+    "molotov": {
+      "hand": "/characters/parts/weapon_molotov_hand_right.png",
+      "has_hand": true
+    },
+    "mosin_quiet": {
+      "hand": "/characters/parts/weapon_mosin_quiet_hand_right.png",
+      "has_hand": true
+    },
+    "nail_launcher": {
+      "hand": "/characters/parts/weapon_nail_launcher_hand_right.png",
+      "has_hand": true
+    },
+    "nailed_bat": {
+      "hand": "/characters/parts/weapon_nailed_bat_hand_right.png",
+      "has_hand": true
+    },
+    "pipe_shotgun": {
+      "hand": "/characters/parts/weapon_pipe_shotgun_hand_right.png",
+      "has_hand": true
+    },
+    "ppsh_violin": {
+      "hand": "/characters/parts/weapon_ppsh_violin_hand_right.png",
+      "has_hand": true
+    },
+    "rusty_crowbar": {
+      "hand": "/characters/parts/weapon_rusty_crowbar_hand_right.png",
+      "has_hand": true
+    },
+    "rusty_pistol": {
+      "hand": "/characters/parts/weapon_rusty_pistol_hand_right.png",
+      "has_hand": true
+    },
+    "sawed_off": {
+      "hand": "/characters/parts/weapon_sawed_off_hand_right.png",
+      "has_hand": true
+    },
+    "shop_awp": {
+      "hand": "/characters/parts/weapon_shop_awp_hand_right.png",
+      "has_hand": true
+    },
+    "shop_bat": {
+      "hand": "/characters/parts/weapon_shop_bat_hand_right.png",
+      "has_hand": true
+    },
+    "shop_branch": {
+      "hand": "/characters/parts/weapon_shop_branch_hand_right.png",
+      "has_hand": true
+    },
+    "shop_deagle": {
+      "hand": "/characters/parts/weapon_shop_deagle_hand_right.png",
+      "has_hand": true
+    },
+    "shop_knuckles": {
+      "hand": "/characters/parts/weapon_shop_knuckles_hand_right.png",
+      "has_hand": true
+    },
+    "shop_m4a4": {
+      "hand": "/characters/parts/weapon_shop_m4a4_hand_right.png",
+      "has_hand": true
+    },
+    "shop_pistol": {
+      "hand": "/characters/parts/weapon_shop_pistol_hand_right.png",
+      "has_hand": true
+    },
+    "shop_rifle": {
+      "hand": "/characters/parts/weapon_shop_rifle_hand_right.png",
+      "has_hand": true
+    },
+    "shop_smg": {
+      "hand": "/characters/parts/weapon_shop_smg_hand_right.png",
+      "has_hand": true
+    },
+    "urban_machete": {
+      "hand": "/characters/parts/weapon_urban_machete_hand_right.png",
+      "has_hand": true
+    }
+  },
+  "clothing": {
+    "body_inferno": {
+      "torso": "/characters/parts/cloth_body_inferno_torso.png",
+      "upper_arm_left": "/characters/parts/cloth_body_inferno_upper_arm_left.png",
+      "forearm_left": "/characters/parts/cloth_body_inferno_forearm_left.png",
+      "upper_arm_right": "/characters/parts/cloth_body_inferno_upper_arm_right.png"
+    },
+    "body_toxic": {
+      "torso": "/characters/parts/cloth_body_toxic_torso.png",
+      "upper_arm_left": "/characters/parts/cloth_body_toxic_upper_arm_left.png",
+      "forearm_left": "/characters/parts/cloth_body_toxic_forearm_left.png",
+      "upper_arm_right": "/characters/parts/cloth_body_toxic_upper_arm_right.png"
+    },
+    "body_traveler": {
+      "torso": "/characters/parts/cloth_body_traveler_torso.png",
+      "upper_arm_left": "/characters/parts/cloth_body_traveler_upper_arm_left.png",
+      "forearm_left": "/characters/parts/cloth_body_traveler_forearm_left.png",
+      "upper_arm_right": "/characters/parts/cloth_body_traveler_upper_arm_right.png"
+    },
+    "feet_cosmic": {
+      "foot_left": "/characters/parts/cloth_feet_cosmic_foot_left.png",
+      "foot_right": "/characters/parts/cloth_feet_cosmic_foot_right.png"
+    },
+    "feet_guard": {
+      "foot_left": "/characters/parts/cloth_feet_guard_foot_left.png",
+      "foot_right": "/characters/parts/cloth_feet_guard_foot_right.png"
+    },
+    "feet_inferno": {
+      "foot_left": "/characters/parts/cloth_feet_inferno_foot_left.png",
+      "foot_right": "/characters/parts/cloth_feet_inferno_foot_right.png"
+    },
+    "feet_traveler": {
+      "foot_left": "/characters/parts/cloth_feet_traveler_foot_left.png",
+      "foot_right": "/characters/parts/cloth_feet_traveler_foot_right.png"
+    },
+    "head_inferno": {
+      "head": "/characters/parts/cloth_head_inferno_head.png"
+    },
+    "head_ranger": {
+      "head": "/characters/parts/cloth_head_ranger_head.png"
+    },
+    "head_volt": {
+      "head": "/characters/parts/cloth_head_volt_head.png"
+    },
+    "legs_cosmic": {
+      "torso": "/characters/parts/cloth_legs_cosmic_torso.png",
+      "thigh_left": "/characters/parts/cloth_legs_cosmic_thigh_left.png",
+      "thigh_right": "/characters/parts/cloth_legs_cosmic_thigh_right.png",
+      "shin_left": "/characters/parts/cloth_legs_cosmic_shin_left.png",
+      "shin_right": "/characters/parts/cloth_legs_cosmic_shin_right.png"
+    },
+    "legs_raider": {
+      "torso": "/characters/parts/cloth_legs_raider_torso.png",
+      "thigh_left": "/characters/parts/cloth_legs_raider_thigh_left.png",
+      "thigh_right": "/characters/parts/cloth_legs_raider_thigh_right.png",
+      "shin_left": "/characters/parts/cloth_legs_raider_shin_left.png",
+      "shin_right": "/characters/parts/cloth_legs_raider_shin_right.png"
+    },
+    "legs_traveler": {
+      "torso": "/characters/parts/cloth_legs_traveler_torso.png",
+      "thigh_left": "/characters/parts/cloth_legs_traveler_thigh_left.png",
+      "thigh_right": "/characters/parts/cloth_legs_traveler_thigh_right.png",
+      "shin_left": "/characters/parts/cloth_legs_traveler_shin_left.png",
+      "shin_right": "/characters/parts/cloth_legs_traveler_shin_right.png"
+    },
+    "legs_volt": {
+      "torso": "/characters/parts/cloth_legs_volt_torso.png",
+      "thigh_left": "/characters/parts/cloth_legs_volt_thigh_left.png",
+      "thigh_right": "/characters/parts/cloth_legs_volt_thigh_right.png",
+      "shin_left": "/characters/parts/cloth_legs_volt_shin_left.png",
+      "shin_right": "/characters/parts/cloth_legs_volt_shin_right.png"
+    },
+    "shop_armor": {
+      "torso": "/characters/parts/cloth_shop_armor_torso.png",
+      "upper_arm_left": "/characters/parts/cloth_shop_armor_upper_arm_left.png",
+      "forearm_left": "/characters/parts/cloth_shop_armor_forearm_left.png",
+      "upper_arm_right": "/characters/parts/cloth_shop_armor_upper_arm_right.png"
+    },
+    "shop_boots": {
+      "foot_left": "/characters/parts/cloth_shop_boots_foot_left.png",
+      "foot_right": "/characters/parts/cloth_shop_boots_foot_right.png"
+    },
+    "shop_helmet": {
+      "head": "/characters/parts/cloth_shop_helmet_head.png"
+    },
+    "shop_jacket": {
+      "torso": "/characters/parts/cloth_shop_jacket_torso.png",
+      "upper_arm_left": "/characters/parts/cloth_shop_jacket_upper_arm_left.png",
+      "forearm_left": "/characters/parts/cloth_shop_jacket_forearm_left.png",
+      "upper_arm_right": "/characters/parts/cloth_shop_jacket_upper_arm_right.png"
+    },
+    "shop_pants": {
+      "torso": "/characters/parts/cloth_shop_pants_torso.png",
+      "thigh_left": "/characters/parts/cloth_shop_pants_thigh_left.png",
+      "thigh_right": "/characters/parts/cloth_shop_pants_thigh_right.png",
+      "shin_left": "/characters/parts/cloth_shop_pants_shin_left.png",
+      "shin_right": "/characters/parts/cloth_shop_pants_shin_right.png"
+    },
+    "mil_assault_body": {
+      "torso": "/characters/parts/cloth_mil_assault_body_torso.png",
+      "upper_arm_left": "/characters/parts/cloth_mil_assault_body_upper_arm_left.png",
+      "forearm_left": "/characters/parts/cloth_mil_assault_body_forearm_left.png",
+      "hand_left": "/characters/parts/cloth_mil_assault_body_hand_left.png",
+      "upper_arm_right": "/characters/parts/cloth_mil_assault_body_upper_arm_right.png",
+      "forearm_right": "/characters/parts/cloth_mil_assault_body_forearm_right.png"
+    },
+    "mil_assault_feet": {
+      "foot_left": "/characters/parts/cloth_mil_assault_feet_foot_left.png",
+      "foot_right": "/characters/parts/cloth_mil_assault_feet_foot_right.png"
+    },
+    "mil_assault_head": {
+      "head": "/characters/parts/cloth_mil_assault_head_head.png"
+    },
+    "mil_assault_legs": {
+      "torso": "/characters/parts/cloth_mil_assault_legs_torso.png",
+      "thigh_left": "/characters/parts/cloth_mil_assault_legs_thigh_left.png",
+      "thigh_right": "/characters/parts/cloth_mil_assault_legs_thigh_right.png",
+      "shin_left": "/characters/parts/cloth_mil_assault_legs_shin_left.png",
+      "shin_right": "/characters/parts/cloth_mil_assault_legs_shin_right.png"
+    },
+    "mil_scout_body": {
+      "torso": "/characters/parts/cloth_mil_scout_body_torso.png",
+      "upper_arm_left": "/characters/parts/cloth_mil_scout_body_upper_arm_left.png",
+      "forearm_left": "/characters/parts/cloth_mil_scout_body_forearm_left.png",
+      "hand_left": "/characters/parts/cloth_mil_scout_body_hand_left.png",
+      "upper_arm_right": "/characters/parts/cloth_mil_scout_body_upper_arm_right.png",
+      "forearm_right": "/characters/parts/cloth_mil_scout_body_forearm_right.png"
+    },
+    "mil_scout_feet": {
+      "foot_left": "/characters/parts/cloth_mil_scout_feet_foot_left.png",
+      "foot_right": "/characters/parts/cloth_mil_scout_feet_foot_right.png"
+    },
+    "mil_scout_head": {
+      "head": "/characters/parts/cloth_mil_scout_head_head.png"
+    },
+    "mil_scout_legs": {
+      "torso": "/characters/parts/cloth_mil_scout_legs_torso.png",
+      "thigh_left": "/characters/parts/cloth_mil_scout_legs_thigh_left.png",
+      "thigh_right": "/characters/parts/cloth_mil_scout_legs_thigh_right.png",
+      "shin_left": "/characters/parts/cloth_mil_scout_legs_shin_left.png",
+      "shin_right": "/characters/parts/cloth_mil_scout_legs_shin_right.png"
+    }
   }
 }

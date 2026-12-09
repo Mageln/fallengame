@@ -1,7 +1,10 @@
-// Моделька персонажа разрезана на отдельные детали в общих координатах кадра 402×600.
+// Моделька персонажа собрана из отдельных деталей в общих координатах кадра 402×600.
 // Порядок массива — снизу вверх: деталь рисуется поверх предыдущих.
-// Слои вырезаны из одного спрайта, поэтому сборка всех деталей даёт исходную картинку
+// Детали вырезаны из одного спрайта, поэтому сборка даёт исходную картинку
 // (это проверяет tests/character-parts.test.mjs).
+import { CLOTHING_PARTS, SUIT_PARTS } from './clothingParts';
+import { SUIT_IDS } from './clothingVisuals';
+import { heldWeaponPath } from './heldWeapon';
 
 export type CharacterPart =
   | 'torso'
@@ -12,10 +15,15 @@ export type CharacterPart =
   | 'foot_left'
   | 'foot_right'
   | 'upper_arm_left'
-  | 'forearm_hand_left'
+  | 'forearm_left'
+  | 'hand_left'
   | 'upper_arm_right'
+  | 'forearm_right'
+  | 'hand_right'
   | 'head';
 
+// Кисть правой руки приходит из файла оружия и рисуется поверх рукава и оружия,
+// поэтому в общий порядок деталей она не входит.
 export const CHARACTER_PART_ORDER: readonly CharacterPart[] = [
   'torso',
   'thigh_left',
@@ -25,8 +33,10 @@ export const CHARACTER_PART_ORDER: readonly CharacterPart[] = [
   'foot_left',
   'foot_right',
   'upper_arm_left',
-  'forearm_hand_left',
+  'forearm_left',
+  'hand_left',
   'upper_arm_right',
+  'forearm_right',
   'head',
 ];
 
@@ -35,9 +45,10 @@ export const CHARACTER_JOINTS: Record<string, readonly [number, number]> = {
   neck: [181, 112],
   shoulder_left: [186, 175],
   elbow_left: [184, 252],
-  wrist_left: [180, 322],
+  wrist_left: [180, 302],
   shoulder_right: [200, 175],
-  stump_right: [277, 310],
+  elbow_right: [262, 268],
+  wrist_right: [258, 330],
   hip_left: [146, 340],
   knee_left: [139, 452],
   ankle_left: [112, 560],
@@ -46,18 +57,53 @@ export const CHARACTER_JOINTS: Record<string, readonly [number, number]> = {
   ankle_right: [252, 560],
 };
 
-// Костюм — цельный арт поверх тела, поэтому делится не по суставам,
-// а по границам одежды: верх, штаны, обувь.
-export type SuitPart = 'torso' | 'legs' | 'feet';
-
-export const SUIT_PART_BANDS: Record<SuitPart, readonly [number, number]> = {
+// Полосы костюма: цельный арт режется по границам одежды, а не по суставам.
+export const SUIT_PART_BANDS: Record<'torso' | 'legs' | 'feet', readonly [number, number]> = {
   torso: [0, 345],
   legs: [345, 566],
   feet: [566, 600],
 };
 
-export const SUIT_PART_ORDER: readonly SuitPart[] = ['torso', 'legs', 'feet'];
+export type CharacterLayer = { part: CharacterPart; src: string };
 
-export const characterPartPath = (part: CharacterPart): string => `/characters/parts/${part}.png`;
+// Каждая деталь одежды и костюма лежит отдельным файлом — рукав меняется вместе с рукой.
+export const garmentPartPath = (itemId: string, part: CharacterPart): string =>
+  `/characters/parts/cloth_${itemId}_${part}.png`;
 
-export const suitPartPath = (suitId: string, part: SuitPart): string => `/characters/parts/${suitId}_${part}.png`;
+export const bodyPartPath = (part: CharacterPart): string => `/characters/parts/${part}.png`;
+
+// Кисть под конкретное оружие: у каждого ствола свой хват.
+export const weaponHandPath = (weaponId: string): string | undefined =>
+  heldWeaponPath(weaponId) ? `/characters/parts/weapon_${weaponId}_hand_right.png` : undefined;
+
+export const bodyLayers = (): CharacterLayer[] =>
+  CHARACTER_PART_ORDER.map(part => ({ part, src: bodyPartPath(part) }));
+
+// Одежда и костюмы используют те же имена деталей, что и тело, поэтому рукав
+// и перчатка двигаются вместе с рукой.
+export const clothingLayers = (equipmentIds: readonly string[]): CharacterLayer[] => {
+  const suit = SUIT_IDS.find(id => equipmentIds.includes(id));
+  const suitParts = suit ? SUIT_PARTS[suit] : undefined;
+  const layers: CharacterLayer[] = [];
+  for (const part of CHARACTER_PART_ORDER) {
+    if (suit && suitParts) {
+      if (suitParts.includes(part)) layers.push({ part, src: garmentPartPath(suit, part) });
+      continue;
+    }
+    for (const id of equipmentIds) {
+      if (CLOTHING_PARTS[id]?.includes(part)) layers.push({ part, src: garmentPartPath(id, part) });
+    }
+  }
+  return layers;
+};
+
+export const weaponHandLayer = (weaponId: string): CharacterLayer | undefined => {
+  const src = weaponHandPath(weaponId);
+  return src ? { part: 'hand_right', src } : undefined;
+};
+
+// Полный порядок отрисовки: тело, одежда, потом оружие и кисть с оружием.
+export const characterLayers = (equipmentIds: readonly string[]): CharacterLayer[] => [
+  ...bodyLayers(),
+  ...clothingLayers(equipmentIds),
+];

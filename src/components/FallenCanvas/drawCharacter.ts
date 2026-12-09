@@ -31,6 +31,14 @@ export const getHeldWeaponPosition = (position: Position, visible: IconBounds, i
   height: imageHeight / visible.h * position.height,
 });
 
+// Детали персонажа: каждая картинка — отдельная часть тела в координатах 402×600.
+// Слои рисуются по порядку, поэтому рукав и перчатка ложатся поверх руки,
+// а кисть с оружием — поверх оружия.
+export interface PartImage {
+  image: HTMLImageElement;
+  part: string;
+}
+
 export const drawCharacter = (
   ctx: CanvasRenderingContext2D,
   position: Position,
@@ -38,8 +46,28 @@ export const drawCharacter = (
   appearanceColor = '#d4a574',
   capImage: HTMLImageElement | null = null,
   clothingImages: HTMLImageElement[] = [],
-  heldWeaponImage: HTMLImageElement | null = null
+  heldWeaponImage: HTMLImageElement | null = null,
+  partLayers: PartImage[] = []
 ) => {
+  const usable = (image: HTMLImageElement | null | undefined): image is HTMLImageElement =>
+    Boolean(image && image.complete && image.naturalWidth > 0 && image.naturalHeight > 0);
+  const drawPart = (layer: PartImage) => {
+    // Детали нарисованы в полном кадре 402×600, поэтому масштабируются как весь спрайт.
+    const full = getHeldWeaponPosition(position, { x: 0, y: 0, w: 402, h: 600 }, 402, 600);
+    ctx.drawImage(layer.image, full.x, full.y, full.width, full.height);
+  };
+  if (partLayers.length && partLayers.every(layer => usable(layer.image))) {
+    for (const layer of partLayers) drawPart(layer);
+    if (usable(heldWeaponImage)) {
+      const weaponPosition = getHeldWeaponPosition(position, { x: 0, y: 0, w: 402, h: 600 }, 402, 600);
+      ctx.drawImage(heldWeaponImage, weaponPosition.x, weaponPosition.y, weaponPosition.width, weaponPosition.height);
+    }
+    if (usable(capImage)) {
+      const capPosition = getCapPosition(position, { x: 0, y: 0, w: 402, h: 600 }, 402, 600, capImage.naturalWidth, capImage.naturalHeight);
+      ctx.drawImage(capImage, capPosition.x, capPosition.y, capPosition.width, capPosition.height);
+    }
+    return;
+  }
   if (characterImage && characterImage.complete && characterImage.naturalWidth > 0 && characterImage.naturalHeight > 0) {
     const visible = getVisibleBounds(characterImage);
     ctx.drawImage(

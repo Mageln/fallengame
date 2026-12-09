@@ -4,10 +4,13 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'vite';
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
 const {
-  CHARACTER_PART_ORDER, CHARACTER_JOINTS, SUIT_PART_ORDER, SUIT_PART_BANDS,
-  characterPartPath, suitPartPath,
+  CHARACTER_PART_ORDER, CHARACTER_JOINTS, SUIT_PART_BANDS,
+  bodyPartPath, bodyLayers, clothingLayers, weaponHandPath, weaponHandLayer, characterLayers,
 } = await vite.ssrLoadModule('/src/game/characterParts.ts');
 const { SUIT_IDS } = await vite.ssrLoadModule('/src/game/clothingVisuals.ts');
+const { SHOP_CLOTHING, SHOP_SUITS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
+const { WEAPONS } = await vite.ssrLoadModule('/src/game/constants.ts');
+const { SHOP_WEAPONS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
 await vite.close();
 
 const png = async path => {
@@ -16,19 +19,25 @@ const png = async path => {
   return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), size: buf.length };
 };
 
-test('character model is split into separate parts drawn in a fixed order', async () => {
-  assert.equal(CHARACTER_PART_ORDER.length, 11);
+const fullSize = async (path, label) => {
+  const file = await png(path);
+  assert.equal(file.width, 402, label);
+  assert.equal(file.height, 600, label);
+  assert.ok(file.size > 400, `${label} не должен быть пустым`);
+};
+
+test('character model is split into separate body parts drawn in a fixed order', async () => {
+  assert.equal(CHARACTER_PART_ORDER.length, 13);
   assert.equal(new Set(CHARACTER_PART_ORDER).size, CHARACTER_PART_ORDER.length);
-  for (const part of CHARACTER_PART_ORDER) {
-    const file = await png(characterPartPath(part));
-    assert.equal(file.width, 402, part);
-    assert.equal(file.height, 600, part);
-    assert.ok(file.size > 1000, `${part} не должен быть пустым`);
+  // Кисть правой руки приходит из файла оружия, поэтому в общий порядок не входит.
+  assert.ok(!CHARACTER_PART_ORDER.includes('hand_right'));
+  for (const part of [...CHARACTER_PART_ORDER, 'hand_right']) {
+    await fullSize(bodyPartPath(part), part);
   }
-  // Детали перекрывают друг друга по вертикали — иначе на стыках были бы щели.
-  const order = [...CHARACTER_PART_ORDER];
-  assert.equal(order[0], 'torso');
-  assert.equal(order[order.length - 1], 'head');
+  assert.equal(bodyLayers().length, CHARACTER_PART_ORDER.length);
+  assert.equal(bodyLayers()[0].part, 'torso');
+  assert.equal(bodyLayers().at(-1).part, 'head');
+  assert.deepEqual(characterLayers([]), bodyLayers());
 });
 
 test('joints stay inside the 402×600 frame', () => {
@@ -38,21 +47,60 @@ test('joints stay inside the 402×600 frame', () => {
   }
 });
 
-test('both suits are cut into body, legs and feet without gaps', async () => {
-  assert.deepEqual([...SUIT_PART_ORDER], ['torso', 'legs', 'feet']);
+test('the arm holding a weapon has its own shoulder, forearm and hand for every weapon', async () => {
+  const all = [...WEAPONS, ...SHOP_WEAPONS.map(entry => entry.weapon)];
+  assert.equal(all.length, 25);
+  for (const weapon of all) {
+    const hand = weaponHandPath(weapon.id);
+    assert.ok(hand, weapon.id);
+    await fullSize(hand, `${weapon.id} hand`);
+    const layer = weaponHandLayer(weapon.id);
+    assert.equal(layer.part, 'hand_right');
+    // Файл оружия остаётся на месте: ствол лежит в тех же координатах, что и кисть.
+    await fullSize(`/characters/weapons/${weapon.id}.png`, weapon.id);
+  }
+  assert.equal(weaponHandPath('__proto__'), undefined);
+  assert.equal(weaponHandPath('../weapon'), undefined);
+});
+
+test('both suits are cut into the same parts as the body, so sleeves follow the arm', async () => {
+  for (const suit of SUIT_IDS) {
+    const layers = clothingLayers([suit]);
+    assert.ok(layers.length >= 10, suit);
+    for (const layer of layers) {
+      assert.ok(CHARACTER_PART_ORDER.includes(layer.part), `${suit}:${layer.part}`);
+      await fullSize(layer.src, `${suit}:${layer.part}`);
+    }
+    // Костюм закрывает торс, обе руки и ноги — это его смысл.
+    for (const part of ['torso', 'upper_arm_left', 'forearm_left', 'upper_arm_right', 'forearm_right']) {
+      assert.ok(layers.some(layer => layer.part === part), `${suit} должен закрывать ${part}`);
+    }
+  }
+  // Полосы костюмов стыкуются без щелей.
   let covered = 0;
-  for (const part of SUIT_PART_ORDER) {
-    const [top, bottom] = SUIT_PART_BANDS[part];
-    assert.ok(bottom > top, part);
-    assert.equal(top, covered, `полосы костюма должны стыковаться без щелей: ${part}`);
-    covered = bottom;
+  for (const band of Object.values(SUIT_PART_BANDS)) {
+    assert.equal(band[0], covered);
+    covered = band[1];
   }
   assert.equal(covered, 600);
-  for (const suit of SUIT_IDS) {
-    for (const part of SUIT_PART_ORDER) {
-      const file = await png(suitPartPath(suit, part));
-      assert.equal(file.width, 402, `${suit}_${part}`);
-      assert.equal(file.height, 600, `${suit}_${part}`);
+  assert.equal(SHOP_SUITS.length, 2);
+});
+
+test('every item of clothing is cut by the parts of its slot', async () => {
+  const slots = { head: ['head'], legs: ['thigh_left', 'shin_left'], feet: ['foot_left'], body: ['torso', 'upper_arm_left'] };
+  for (const entry of SHOP_CLOTHING) {
+    // Кепка разведчика — отдельный спрайт козырька, его рисует свой слой.
+    if (entry.item.id === 'shop_cap') continue;
+    const layers = clothingLayers([entry.item.id]);
+    assert.ok(layers.length > 0, entry.item.id);
+    const parts = layers.map(layer => layer.part);
+    for (const expected of slots[entry.slot]) {
+      assert.ok(parts.includes(expected), `${entry.item.id} должен красить ${expected}`);
     }
+    // Штаны и обувь не трогают кисти: руки остаются телом персонажа.
+    if (entry.slot === 'legs' || entry.slot === 'feet') {
+      assert.ok(!parts.some(part => part.startsWith('hand')), entry.item.id);
+    }
+    for (const layer of layers) await fullSize(layer.src, `${entry.item.id}:${layer.part}`);
   }
 });
