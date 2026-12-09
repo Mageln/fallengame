@@ -34,6 +34,9 @@ export const getHeldWeaponPosition = (position: Position, visible: IconBounds, i
 // Детали персонажа: каждая картинка — отдельная часть тела в координатах 402×600.
 // Слои рисуются по порядку, поэтому рукав и перчатка ложатся поверх руки,
 // а кисть с оружием — поверх оружия.
+// Границы силуэта персонажа в кадре 402×600 — используются, когда спрайт ещё не загружен.
+const PART_VISIBLE = { x: 70, y: 22, w: 222, h: 578 };
+
 export interface PartImage {
   image: HTMLImageElement;
   part: string;
@@ -51,25 +54,24 @@ export const drawCharacter = (
 ) => {
   const usable = (image: HTMLImageElement | null | undefined): image is HTMLImageElement =>
     Boolean(image && image.complete && image.naturalWidth > 0 && image.naturalHeight > 0);
-  const drawPart = (layer: PartImage) => {
-    // Детали нарисованы в полном кадре 402×600, поэтому масштабируются как весь спрайт.
-    const full = getHeldWeaponPosition(position, { x: 0, y: 0, w: 402, h: 600 }, 402, 600);
-    ctx.drawImage(layer.image, full.x, full.y, full.width, full.height);
-  };
+  // Детали и оружие лежат в полном кадре 402×600, а position описывает только
+  // видимый силуэт персонажа. Пересчитываем прямоугольник как для обычного спрайта,
+  // иначе фигура втискивается в узкие границы силуэта и выглядит сжатой.
+  const visible = usable(characterImage) ? getVisibleBounds(characterImage) : PART_VISIBLE;
+  const fullFrame = () => getHeldWeaponPosition(position, visible, 402, 600);
   if (partLayers.length && partLayers.every(layer => usable(layer.image))) {
-    for (const layer of partLayers) drawPart(layer);
+    const frame = fullFrame();
+    for (const layer of partLayers) ctx.drawImage(layer.image, frame.x, frame.y, frame.width, frame.height);
     if (usable(heldWeaponImage)) {
-      const weaponPosition = getHeldWeaponPosition(position, { x: 0, y: 0, w: 402, h: 600 }, 402, 600);
-      ctx.drawImage(heldWeaponImage, weaponPosition.x, weaponPosition.y, weaponPosition.width, weaponPosition.height);
+      ctx.drawImage(heldWeaponImage, frame.x, frame.y, frame.width, frame.height);
     }
     if (usable(capImage)) {
-      const capPosition = getCapPosition(position, { x: 0, y: 0, w: 402, h: 600 }, 402, 600, capImage.naturalWidth, capImage.naturalHeight);
+      const capPosition = getCapPosition(position, visible, 402, 600, capImage.naturalWidth, capImage.naturalHeight);
       ctx.drawImage(capImage, capPosition.x, capPosition.y, capPosition.width, capPosition.height);
     }
     return;
   }
   if (characterImage && characterImage.complete && characterImage.naturalWidth > 0 && characterImage.naturalHeight > 0) {
-    const visible = getVisibleBounds(characterImage);
     ctx.drawImage(
       characterImage,
       visible.x, visible.y, visible.w, visible.h,

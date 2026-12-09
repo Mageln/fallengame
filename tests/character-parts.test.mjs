@@ -104,3 +104,28 @@ test('every item of clothing is cut by the parts of its slot', async () => {
     for (const layer of layers) await fullSize(layer.src, `${entry.item.id}:${layer.part}`);
   }
 });
+
+test('parts are drawn in the same frame as a whole sprite, so the character is not squeezed', async () => {
+  const { drawCharacter, getHeldWeaponPosition } = await vite.ssrLoadModule('/src/components/FallenCanvas/drawCharacter.ts');
+  const { getVisibleBounds } = await vite.ssrLoadModule('/src/components/FallenCanvas/iconBounds.ts');
+  const image = () => ({ complete: true, naturalWidth: 402, naturalHeight: 600 });
+  const sprite = image();
+  const position = { x: 296, y: 374, width: 207, height: 540 };
+  const calls = []; const ctx = { drawImage: (...args) => calls.push(args) };
+  drawCharacter(ctx, position, sprite, '#fff', null, [], null, [{ image: image(), part: 'torso' }]);
+
+  // Кадр деталей пересчитывается по тем же видимым границам, что и цельный спрайт.
+  const expected = getHeldWeaponPosition(position, getVisibleBounds(sprite), 402, 600);
+  const partRect = calls[0].slice(1);
+  for (const [index, key] of ['x', 'y', 'width', 'height'].entries()) {
+    assert.ok(Math.abs(partRect[index] - expected[key]) < 0.01, `кадр деталей: ${key}`);
+  }
+
+  // Главное: по реальному силуэту персонажа (222×578 из кадра 402×600) кадр деталей
+  // получается шире прямоугольника силуэта — раньше фигура втискивалась и была сжата.
+  const realSilhouette = { x: 70, y: 22, w: 222, h: 578 };
+  const frame = getHeldWeaponPosition(position, realSilhouette, 402, 600);
+  assert.ok(frame.width > position.width * 1.5, 'кадр деталей не должен сжиматься до ширины силуэта');
+  assert.ok(Math.abs(frame.width / 402 * realSilhouette.w - position.width) < 0.01, 'ширина персонажа сохраняется');
+  assert.ok(Math.abs(frame.height / 600 * realSilhouette.h - position.height) < 0.01, 'высота персонажа сохраняется');
+});
