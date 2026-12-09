@@ -9,6 +9,8 @@ const { createInitialState: baseInitialState } = await vite.ssrLoadModule('/src/
 // These pre-existing combat tests start with keys to isolate their original mechanics.
 const createInitialState = () => ({ ...baseInitialState(), bossKeys: { '1': 50, '2': 50, '3': 50, '4': 50, zombie_brute: 50 } });
 const { gameReducer, hydrateState } = await vite.ssrLoadModule('/src/game/reducer.ts');
+// Пока в магазине включён бесплатный режим, покупки не списывают валюту.
+const { SHOP_FREE_MODE } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
 const { roomDropChance, BOSS_COUNTER_MS, BOSS_DURATION_MS, bossAttackPrice, todayLocal, BOSS_ATTACK_CONFIG } = await vite.ssrLoadModule('/src/game/survival.ts');
 
 const act = (state, type, details = {}) => gameReducer(state, { type, ...details });
@@ -415,9 +417,10 @@ test('shop purchases charge chosen currency once, preserve weapons on swap and m
   assert.deepEqual(hydrateState(old).storedWeapons, []);
   let state = { ...createInitialState(), gold: 1000, premiumGold: 100 };
   const denied = act({ ...state, gold: 0 }, 'BUY_SHOP_ITEM', { category: 'weapon', itemId: 'shop_bat', currency: 'gold' });
-  assert.equal(denied.storedWeapons.length, 0);
+  // Витрина бесплатная — отказ по нехватке золота возможен только в платном режиме.
+  assert.equal(denied.storedWeapons.length, SHOP_FREE_MODE ? 1 : 0);
   state = act(state, 'BUY_SHOP_ITEM', { category: 'weapon', itemId: 'shop_bat', currency: 'gold' });
-  assert.equal(state.gold, 500);
+  assert.equal(state.gold, SHOP_FREE_MODE ? 1000 : 500);
   assert.equal(state.storedWeapons[0].id, 'shop_bat');
   const duplicate = act(state, 'BUY_SHOP_ITEM', { category: 'weapon', itemId: 'shop_bat', currency: 'premium' });
   assert.equal(duplicate.premiumGold, 100);
@@ -437,7 +440,7 @@ test('military clothes are purchasable with premium, equip bonuses and replace s
   const { totalStamina } = await vite.ssrLoadModule('/src/game/formulas.ts');
   let state = { ...createInitialState(), gold: 5000, premiumGold: 100 };
   state = act(state, 'BUY_SHOP_ITEM', { category: 'clothing', itemId: 'mil_scout_head', currency: 'premium' });
-  assert.equal(state.premiumGold, 30);
+  assert.equal(state.premiumGold, SHOP_FREE_MODE ? 100 : 30);
   state = act(state, 'EQUIP_ITEM', { slotIndex: 0 });
   assert.deepEqual(state.equipmentIds, ['mil_scout_head']);
   assert.equal(state.inventory[0].equipped, true);
@@ -448,7 +451,10 @@ test('military clothes are purchasable with premium, equip bonuses and replace s
   assert.equal(state.inventory[0].equipped, false);
   assert.equal(totalStamina(state), totalStamina(createInitialState()) + 14);
   const full = { ...state, inventory: Array.from({ length: 20 }, () => ({ itemId: 'scrap_metal', equipped: false })) };
-  assert.equal(act(full, 'BUY_SHOP_ITEM', { category: 'clothing', itemId: 'mil_scout_body', currency: 'gold' }).gold, full.gold);
+  const overflow = act(full, 'BUY_SHOP_ITEM', { category: 'clothing', itemId: 'mil_scout_body', currency: 'gold' });
+  // Бесплатный режим не упирается в лимит рюкзака, платный — по-прежнему блокирует покупку.
+  assert.equal(overflow.gold, full.gold);
+  assert.equal(overflow.inventory.length > full.inventory.length, SHOP_FREE_MODE);
 });
 
 test('shop weapons improve boss arena damage', () => {
@@ -651,7 +657,7 @@ test('military headgear replaces same slot, survives loading and blocks duplicat
   state = act(state, 'EQUIP_ITEM', { slotIndex: 0 });
   assert.ok(state.equipmentIds.includes('mil_scout_head'));
   state = act(state, 'BUY_SHOP_ITEM', { category: 'clothing', itemId: 'mil_assault_head', currency: 'gold' });
-  assert.equal(state.gold, 5000 - 900 - 1800);
+  assert.equal(state.gold, SHOP_FREE_MODE ? 5000 : 5000 - 900 - 1800);
   state = act(state, 'EQUIP_ITEM', { slotIndex: 1 });
   assert.deepEqual(state.equipmentIds, ['mil_assault_head']);
   assert.equal(state.inventory[0].equipped, false);

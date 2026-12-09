@@ -6,7 +6,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
 after(() => vite.close());
-const { SHOP_CLOTHING, clothingSlot } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
+const { SHOP_CLOTHING, SHOP_FREE_MODE, shopPrice, clothingSlot } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
 const { gameReducer, hydrateState } = await vite.ssrLoadModule('/src/game/reducer.ts');
 const { createInitialState } = await vite.ssrLoadModule('/src/game/initialState.ts');
 const { equippedClothingVisuals, clothingVisualPath } = await vite.ssrLoadModule('/src/game/clothingVisuals.ts');
@@ -35,8 +35,13 @@ test('clothing catalog keeps legacy items working and sells two military sets by
   assert.deepEqual(new Set(SHOP_CLOTHING.map(e => e.slot)), new Set(['head', 'body', 'legs', 'feet']));
   assert.equal(clothingSlot('shop_pants'), 'legs'); assert.equal(clothingSlot('shop_boots'), 'feet');
   for (const item of SHOP_CLOTHING) {
-    for (const currency of item.currencies) assert.ok(item.price[currency] > 0);
-    if (item.effect) assert.deepEqual(item.currencies, ['premium']);
+    // В бесплатном режиме витрина отдаёт нулевую цену; исходные цены остаются в каталоге.
+    for (const currency of item.currencies) {
+      assert.ok(currency in shopPrice(item.price));
+      assert.ok(SHOP_FREE_MODE ? shopPrice(item.price)[currency] === 0 : item.price[currency] > 0);
+    }
+    // В бесплатном режиме любой предмет можно взять за любую валюту.
+    if (item.effect) assert.deepEqual(item.currencies, SHOP_FREE_MODE ? ['gold', 'premium'] : ['premium']);
     await access(`public${item.image}`);
   }
   for (const id of equippedClothingVisuals(SHOP_CLOTHING.filter(e => !e.item.id.startsWith('mil_')).map(e => e.item.id))) {
