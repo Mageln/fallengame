@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { bodyLayers, clothingLayers } from '../game/characterParts';
+import { bodyLayers, clothingLayers, cuffLayers } from '../game/characterParts';
 import { compositeParts } from './partComposite';
 import type { PartImage } from './partComposite';
 import './ClothingLayers.scss';
@@ -34,6 +34,14 @@ const useComposite = (sources: readonly string[]): string | null => {
 
 export const CharacterParts = ({ equipmentIds, className }: { equipmentIds: readonly string[]; className: string }) => {
   const sources = [...bodyLayers(), ...clothingLayers(equipmentIds)].map(layer => layer.src);
+  const url = useComposite(sources);
+  return url ? <img className={`partLayer ${className}`} src={url} alt="" aria-hidden="true" /> : null;
+};
+
+// Манжета поверх оружия: кисть в файле ствола обрезана ровно по запястью,
+// поэтому рукав прикрывает этот срез и рука выглядит цельной.
+export const CuffLayer = ({ equipmentIds, className }: { equipmentIds: readonly string[]; className: string }) => {
+  const sources = cuffLayers(equipmentIds).map(layer => layer.src);
   const url = useComposite(sources);
   return url ? <img className={`partLayer ${className}`} src={url} alt="" aria-hidden="true" /> : null;
 };

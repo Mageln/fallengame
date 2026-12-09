@@ -1,5 +1,5 @@
 import { characterSpritePath, heldWeaponPath } from '../../game/heldWeapon';
-import { characterLayers } from '../../game/characterParts';
+import { characterLayers, cuffLayers } from '../../game/characterParts';
 import type { PartImage } from './drawCharacter';
 import { clothingVisualPath, equippedClothingVisuals, hasEquippedSuit } from '../../game/clothingVisuals';
 import React, { Suspense, lazy, useState, useEffect, useCallback } from "react";
@@ -135,6 +135,8 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
   const [characterImage, setCharacterImage] = useState<HTMLImageElement | null>(null);
   // Персонаж рисуется из деталей: тело + одежда, сверху оружие и кисть с оружием.
   const [partLayers, setPartLayers] = useState<PartImage[]>([]);
+  // Манжета рисуется поверх оружия: кисть в файле ствола обрезана по запястью.
+  const [cuffImages, setCuffImages] = useState<PartImage[]>([]);
   const [mapImage, setMapImage] = useState<HTMLImageElement | null>(null);
   const [topBarImage, setTopBarImage] = useState<HTMLImageElement | null>(null);
   // Спрайт босса для окна боя
@@ -182,6 +184,23 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
     });
     return () => { cancelled = true; };
   }, [partsKey]);
+
+  const cuffKey = cuffLayers(state.equipmentIds).map(layer => layer.src).join(',');
+  useEffect(() => {
+    let cancelled = false;
+    const layers = cuffLayers(state.equipmentIds);
+    Promise.all(layers.map(layer => new Promise<PartImage | null>(resolve => {
+      const image = new Image();
+      image.onload = () => resolve({ image, part: layer.part });
+      image.onerror = () => resolve(null);
+      image.src = layer.src;
+    }))).then(loaded => {
+      if (cancelled) return;
+      const ready = loaded.filter((layer): layer is PartImage => layer !== null);
+      setCuffImages(ready.length === layers.length ? ready : []);
+    });
+    return () => { cancelled = true; };
+  }, [cuffKey]);
 
   const clothingKey = equippedClothingVisuals(state.equipmentIds).join(',');
   useEffect(() => {
@@ -410,7 +429,8 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
     () => setShowCasino(true),
     clothingImages,
     heldWeapon?.id === state.weapon.id ? heldWeapon.image : null,
-    partLayers
+    partLayers,
+    cuffImages
   );
 
   return (

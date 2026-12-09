@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
 const {
   CHARACTER_PART_ORDER, CHARACTER_JOINTS, SUIT_PART_BANDS,
-  bodyPartPath, bodyLayers, clothingLayers, characterLayers,
+  bodyPartPath, bodyLayers, clothingLayers, cuffLayers, characterLayers,
 } = await vite.ssrLoadModule('/src/game/characterParts.ts');
 const { SUIT_IDS } = await vite.ssrLoadModule('/src/game/clothingVisuals.ts');
 const { SHOP_CLOTHING, SHOP_SUITS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
@@ -137,4 +137,23 @@ test('body parts are composited into one layer before scaling, so joints show no
   assert.equal(compositeParts([torso, head]), null);
   assert.equal(PART_FRAME_WIDTH, 402);
   assert.equal(PART_FRAME_HEIGHT, 600);
+});
+
+test('sleeve cuff covers the wrist cut of every weapon hand', async () => {
+  // Кисть в файлах оружия обрезана ровной линией; рукав должен прикрывать срез.
+  // Манжета есть там, где одежда реально закрывает правое предплечье: костюмы и
+  // армейские броники. У короткой куртки рукава на предплечье нет — манжеты тоже нет.
+  for (const ids of [[], ['shop_jacket'], ['suit_oni'], ['suit_fire'], ['mil_scout_body']]) {
+    const layers = cuffLayers(ids);
+    const hasSleeve = ids.some(id => ['suit_oni', 'suit_fire', 'mil_scout_body', 'mil_assault_body'].includes(id));
+    assert.equal(layers.length, hasSleeve ? 1 : 0, JSON.stringify(ids));
+    for (const layer of layers) {
+      assert.equal(layer.part, 'forearm_right');
+      assert.equal(layer.kind, 'clothing');
+      await fullSize(layer.src, 'манжета');
+    }
+  }
+  // Манжета рисуется поверх оружия, поэтому без рукава её нет — армейская футболка
+  // с коротким рукавом оставляет кисть открытой, это нормально.
+  assert.equal(cuffLayers(['shop_pants']).length, 0);
 });

@@ -16,7 +16,8 @@ export type GarmentPart =
   | 'upper_arm_right'
   | 'forearm_right'
   | 'head'
-  | 'hand_right';
+  | 'hand_right'
+  | 'cuff';
 
 export const CLOTHING_PARTS: Record<string, readonly GarmentPart[]> = {
   'body_inferno': ["forearm_left", "torso", "upper_arm_left", "upper_arm_right"],
@@ -33,11 +34,11 @@ export const CLOTHING_PARTS: Record<string, readonly GarmentPart[]> = {
   'legs_raider': ["shin_left", "shin_right", "thigh_left", "thigh_right", "torso"],
   'legs_traveler': ["shin_left", "shin_right", "thigh_left", "thigh_right", "torso"],
   'legs_volt': ["shin_left", "shin_right", "thigh_left", "thigh_right", "torso"],
-  'mil_assault_body': ["forearm_left", "forearm_right", "hand_left", "torso", "upper_arm_left", "upper_arm_right"],
+  'mil_assault_body': ["cuff", "forearm_left", "forearm_right", "torso", "upper_arm_left", "upper_arm_right"],
   'mil_assault_feet': ["foot_left", "foot_right"],
   'mil_assault_head': ["head"],
   'mil_assault_legs': ["shin_left", "shin_right", "thigh_left", "thigh_right", "torso"],
-  'mil_scout_body': ["forearm_left", "forearm_right", "hand_left", "torso", "upper_arm_left", "upper_arm_right"],
+  'mil_scout_body': ["cuff", "forearm_left", "forearm_right", "torso", "upper_arm_left", "upper_arm_right"],
   'mil_scout_feet': ["foot_left", "foot_right"],
   'mil_scout_head': ["head"],
   'mil_scout_legs': ["shin_left", "shin_right", "thigh_left", "thigh_right", "torso"],
@@ -49,6 +50,6 @@ export const CLOTHING_PARTS: Record<string, readonly GarmentPart[]> = {
 };
 
 export const SUIT_PARTS: Record<string, readonly GarmentPart[]> = {
-  'suit_fire': ["foot_left", "foot_right", "forearm_left", "forearm_right", "hand_left", "head", "shin_left", "shin_right", "thigh_left", "thigh_right", "torso", "upper_arm_left", "upper_arm_right"],
-  'suit_oni': ["foot_left", "foot_right", "forearm_left", "forearm_right", "hand_left", "head", "shin_left", "shin_right", "thigh_left", "thigh_right", "torso", "upper_arm_left", "upper_arm_right"],
+  'suit_fire': ["cuff", "foot_left", "foot_right", "forearm_left", "forearm_right", "hand_left", "head", "shin_left", "shin_right", "thigh_left", "thigh_right", "torso", "upper_arm_left", "upper_arm_right"],
+  'suit_oni': ["cuff", "foot_left", "foot_right", "forearm_left", "forearm_right", "hand_left", "head", "shin_left", "shin_right", "thigh_left", "thigh_right", "torso", "upper_arm_left", "upper_arm_right"],
 };

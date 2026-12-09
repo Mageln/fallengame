@@ -218,8 +218,10 @@ SLOT_PARTS = {
     'all': tuple(ALL_PARTS),
     'head': ('head',),
     # Куртка закрывает и плечи, и кисти: руки у персонажа открыты.
-    'body': ('torso', 'upper_arm_left', 'forearm_left', 'hand_left',
-             'upper_arm_right', 'forearm_right', 'hand_right'),
+    # Куртка закрывает и плечи, и предплечья: рукав нужен, чтобы прикрыть
+    # запястье кисти, нарисованной в файле оружия.
+    'body': ('torso', 'upper_arm_left', 'forearm_left',
+             'upper_arm_right', 'forearm_right'),
     'legs': ('torso', 'thigh_left', 'thigh_right', 'shin_left', 'shin_right'),
     'feet': ('foot_left', 'foot_right'),
 }
@@ -240,12 +242,23 @@ def garment_slot(item):
     return 'body'
 
 
+def cuff_mask(pixels, forearm):
+    """Манжета — это сам рукав правой руки (та же деталь), а не всё, что попало в зону.
+
+    Кисть в файле оружия обрезана ровной линией по запястью и торчит над рукавом.
+    Если положить рукав поверх оружия, срез скрывается и рука выглядит цельной.
+    """
+    return forearm & (pixels[..., 3] > 0)
+
+
 def split_garment(pixels, item, bounds, cuts):
     """Режет предмет одежды по тем же деталям, что и тело. Пустые детали не создаются."""
     masks = part_masks(pixels[..., 3] if pixels[..., 3].max() else np.zeros(pixels.shape[:2]), bounds, cuts)
     pieces = {}
-    for name in SLOT_PARTS[garment_slot(item)]:
-        mask = masks[name] & (pixels[..., 3] > 0)
+    slot = garment_slot(item)
+    for name in SLOT_PARTS[slot]:
+        mask = masks[name]
+        mask = mask & (pixels[..., 3] > 0)
         if not mask.any():
             continue
         file_name = f'cloth_{item}_{name}.png'
@@ -253,6 +266,16 @@ def split_garment(pixels, item, bounds, cuts):
         image[~mask] = [0, 0, 0, 0]
         Image.fromarray(image, 'RGBA').save(OUT / file_name)
         pieces[name] = f'/characters/parts/{file_name}'
+    # Манжета рукава для правой руки: кладётся поверх оружия, чтобы прикрыть
+    # ровный срез кисти в файле ствола.
+    if slot in ('body', 'all'):
+        cuff = cuff_mask(pixels, masks['forearm_right'])
+        if cuff.any():
+            file_name = f'cloth_{item}_cuff.png'
+            image = pixels.copy()
+            image[~cuff] = [0, 0, 0, 0]
+            Image.fromarray(image, 'RGBA').save(OUT / file_name)
+            pieces['cuff'] = f'/characters/parts/{file_name}'
     return pieces
 
 
@@ -335,7 +358,7 @@ def main():
               '// Какие детали тела красит предмет одежды и из каких деталей состоит костюм.\n'
               '// Детали совпадают с деталями тела, поэтому одежда меняется вместе с рукой.\n\n'
               'export type GarmentPart =\n'
-              + ''.join(f"  | '{p}'\n" for p in ALL_PARTS).rstrip('\n') + ';\n\n'
+              + ''.join(f"  | '{p}'\n" for p in ALL_PARTS + ['cuff']).rstrip('\n') + ';\n\n'
               + ts_map('CLOTHING_PARTS', manifest['clothing']) + '\n'
               + ts_map('SUIT_PARTS', manifest['suits']))
     (ROOT / 'src/game/clothingParts.ts').write_text(module, encoding='utf-8')

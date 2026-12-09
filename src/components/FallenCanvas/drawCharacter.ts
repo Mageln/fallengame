@@ -49,7 +49,8 @@ export const drawCharacter = (
   capImage: HTMLImageElement | null = null,
   clothingImages: HTMLImageElement[] = [],
   heldWeaponImage: HTMLImageElement | null = null,
-  partLayers: PartImage[] = []
+  partLayers: PartImage[] = [],
+  cuffLayers: PartImage[] = []
 ) => {
   const usable = (image: HTMLImageElement | null | undefined): image is HTMLImageElement =>
     Boolean(image && image.complete && image.naturalWidth > 0 && image.naturalHeight > 0);
@@ -70,6 +71,10 @@ export const drawCharacter = (
     }
     if (usable(heldWeaponImage)) {
       ctx.drawImage(heldWeaponImage, frame.x, frame.y, frame.width, frame.height);
+    }
+    if (cuffLayers.length) {
+      const cuff = compositeParts(cuffLayers);
+      if (cuff) ctx.drawImage(cuff, frame.x, frame.y, frame.width, frame.height);
     }
     if (usable(capImage)) {
       const capPosition = getCapPosition(position, visible, 402, 600, capImage.naturalWidth, capImage.naturalHeight);

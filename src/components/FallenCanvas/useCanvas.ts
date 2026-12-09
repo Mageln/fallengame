@@ -101,7 +101,8 @@ export const useCanvas = (
   onGoKazino?: () => void,
   clothingImages: HTMLImageElement[] = [],
   heldWeaponImage: HTMLImageElement | null = null,
-  partLayers: PartImage[] = []
+  partLayers: PartImage[] = [],
+  cuffImages: PartImage[] = []
 ) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hoveredRef = useRef({ x: 0, y: 0 });
@@ -257,7 +258,7 @@ export const useCanvas = (
     const bounds = characterImage && characterImage.complete && characterImage.naturalWidth > 0 && characterImage.naturalHeight > 0
       ? getVisibleBounds(characterImage) : null;
     const characterPosition = getCharacterPosition(w, h, bounds ? bounds.w / bounds.h : undefined);
-    drawCharacter(ctx, characterPosition, characterImage, appearanceColor, capImage, clothingImages, heldWeaponImage, partLayers);
+    drawCharacter(ctx, characterPosition, characterImage, appearanceColor, capImage, clothingImages, heldWeaponImage, partLayers, cuffImages);
     // Прямоугольник полного спрайта для DOM-слоя мигающих линий костюма.
     // Линии живут только на домашнем экране: бой (рейд, арена, миссия), карта,
     // профиль и окно комнаты рисуются поверх персонажа — иначе трещины висели бы
@@ -335,7 +336,7 @@ export const useCanvas = (
       }
     };
     needsRenderRef.current = false;
-  }, [backgroundImage, characterImage, capImage, clothingImages, heldWeaponImage, partLayers, icons, energy, maxEnergy, authority, spicki, bullets, gold, premiumGold, zhetons, tasks, appearanceColor, currentLocation, carLevel, level, districtName, playerName, avatarImage, showProfile, showBossModal, showMap, showRoomModal, unlockedRooms, battle, profileData, bosses, medkits, grenades, mapRaids, mapImage, topBarImage, bossImage, mapMessage, unreadNotifications, lockedRoomsRemain]);
+  }, [backgroundImage, characterImage, capImage, clothingImages, heldWeaponImage, partLayers, cuffImages, icons, energy, maxEnergy, authority, spicki, bullets, gold, premiumGold, zhetons, tasks, appearanceColor, currentLocation, carLevel, level, districtName, playerName, avatarImage, showProfile, showBossModal, showMap, showRoomModal, unlockedRooms, battle, profileData, bosses, medkits, grenades, mapRaids, mapImage, topBarImage, bossImage, mapMessage, unreadNotifications, lockedRoomsRemain]);
 
   // В rect лежит и путь к файлу свечения: у каждого костюма он свой.
   const [suitLinesRect, setSuitLinesRect] = useState<(Position & { src: string }) | null>(null);
@@ -486,7 +487,7 @@ export const useCanvas = (
 
   // A newly loaded, equipped, or removed cap must redraw even when no other
   // canvas data has changed (the canvas otherwise stays on its previous frame).
-  useEffect(() => { needsRenderRef.current = true; }, [capImage, clothingImages, heldWeaponImage, partLayers]);
+  useEffect(() => { needsRenderRef.current = true; }, [capImage, clothingImages, heldWeaponImage, partLayers, cuffImages]);
 
   // Рендер когда нужно
   useEffect(() => {

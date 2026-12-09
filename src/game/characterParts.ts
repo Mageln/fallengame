@@ -62,17 +62,17 @@ export const SUIT_PART_BANDS: Record<'torso' | 'legs' | 'feet', readonly [number
   feet: [566, 600],
 };
 
-export type CharacterLayer = { part: CharacterPart; src: string };
+export type CharacterLayer = { part: CharacterPart; src: string; kind: 'body' | 'clothing' };
 
 // Каждая деталь одежды и костюма лежит отдельным файлом — рукав меняется вместе с рукой.
-export const garmentPartPath = (itemId: string, part: CharacterPart): string =>
+export const garmentPartPath = (itemId: string, part: CharacterPart | 'cuff'): string =>
   `/characters/parts/cloth_${itemId}_${part}.png`;
 
 export const bodyPartPath = (part: CharacterPart): string => `/characters/parts/${part}.png`;
 
 
 export const bodyLayers = (): CharacterLayer[] =>
-  CHARACTER_PART_ORDER.map(part => ({ part, src: bodyPartPath(part) }));
+  CHARACTER_PART_ORDER.map(part => ({ part, src: bodyPartPath(part), kind: 'body' as const }));
 
 // Одежда и костюмы используют те же имена деталей, что и тело, поэтому рукав
 // и перчатка двигаются вместе с рукой.
@@ -82,17 +82,38 @@ export const clothingLayers = (equipmentIds: readonly string[]): CharacterLayer[
   const layers: CharacterLayer[] = [];
   for (const part of CHARACTER_PART_ORDER) {
     if (suit && suitParts) {
-      if (suitParts.includes(part)) layers.push({ part, src: garmentPartPath(suit, part) });
+      if (suitParts.includes(part)) layers.push({ part, src: garmentPartPath(suit, part), kind: 'clothing' });
       continue;
     }
-    for (const id of equipmentIds) {
-      if (CLOTHING_PARTS[id]?.includes(part)) layers.push({ part, src: garmentPartPath(id, part) });
+    if (part === 'head' || part === 'torso' || part.startsWith('thigh') || part.startsWith('shin')
+      || part.startsWith('foot') || part.startsWith('upper_arm') || part.startsWith('forearm') || part.startsWith('hand')) {
+      for (const id of equipmentIds) {
+        if (CLOTHING_PARTS[id]?.includes(part)) layers.push({ part, src: garmentPartPath(id, part), kind: 'clothing' });
+      }
     }
   }
   return layers;
 };
 
-// Полный порядок отрисовки: тело, одежда, потом оружие и кисть с оружием.
+// Манжета: нижняя часть рукава поверх запястья. Кисть в файле оружия обрезана
+// ровной линией и торчит над рукавом, поэтому рукав ложится поверх оружия —
+// так рука выглядит цельной на любом стволе.
+export const cuffLayers = (equipmentIds: readonly string[]): CharacterLayer[] => {
+  const suit = SUIT_IDS.find(id => equipmentIds.includes(id));
+  const layers: CharacterLayer[] = [];
+  if (suit && SUIT_PARTS[suit]?.includes('cuff')) {
+    layers.push({ part: 'forearm_right', src: garmentPartPath(suit, 'cuff'), kind: 'clothing' });
+    return layers;
+  }
+  for (const id of equipmentIds) {
+    if (CLOTHING_PARTS[id]?.includes('cuff')) {
+      layers.push({ part: 'forearm_right', src: garmentPartPath(id, 'cuff'), kind: 'clothing' });
+    }
+  }
+  return layers;
+};
+
+// Полный порядок отрисовки: тело, одежда, оружие, затем манжета.
 export const characterLayers = (equipmentIds: readonly string[]): CharacterLayer[] => [
   ...bodyLayers(),
   ...clothingLayers(equipmentIds),

@@ -133,7 +133,8 @@
       "hand_left": "/characters/parts/cloth_suit_oni_hand_left.png",
       "upper_arm_right": "/characters/parts/cloth_suit_oni_upper_arm_right.png",
       "forearm_right": "/characters/parts/cloth_suit_oni_forearm_right.png",
-      "head": "/characters/parts/cloth_suit_oni_head.png"
+      "head": "/characters/parts/cloth_suit_oni_head.png",
+      "cuff": "/characters/parts/cloth_suit_oni_cuff.png"
     },
     "suit_fire": {
       "torso": "/characters/parts/cloth_suit_fire_torso.png",
@@ -148,7 +149,8 @@
       "hand_left": "/characters/parts/cloth_suit_fire_hand_left.png",
       "upper_arm_right": "/characters/parts/cloth_suit_fire_upper_arm_right.png",
       "forearm_right": "/characters/parts/cloth_suit_fire_forearm_right.png",
-      "head": "/characters/parts/cloth_suit_fire_head.png"
+      "head": "/characters/parts/cloth_suit_fire_head.png",
+      "cuff": "/characters/parts/cloth_suit_fire_cuff.png"
     }
   },
   "clothing": {
@@ -253,9 +255,9 @@
       "torso": "/characters/parts/cloth_mil_assault_body_torso.png",
       "upper_arm_left": "/characters/parts/cloth_mil_assault_body_upper_arm_left.png",
       "forearm_left": "/characters/parts/cloth_mil_assault_body_forearm_left.png",
-      "hand_left": "/characters/parts/cloth_mil_assault_body_hand_left.png",
       "upper_arm_right": "/characters/parts/cloth_mil_assault_body_upper_arm_right.png",
-      "forearm_right": "/characters/parts/cloth_mil_assault_body_forearm_right.png"
+      "forearm_right": "/characters/parts/cloth_mil_assault_body_forearm_right.png",
+      "cuff": "/characters/parts/cloth_mil_assault_body_cuff.png"
     },
     "mil_assault_feet": {
       "foot_left": "/characters/parts/cloth_mil_assault_feet_foot_left.png",
@@ -275,9 +277,9 @@
       "torso": "/characters/parts/cloth_mil_scout_body_torso.png",
       "upper_arm_left": "/characters/parts/cloth_mil_scout_body_upper_arm_left.png",
       "forearm_left": "/characters/parts/cloth_mil_scout_body_forearm_left.png",
-      "hand_left": "/characters/parts/cloth_mil_scout_body_hand_left.png",
       "upper_arm_right": "/characters/parts/cloth_mil_scout_body_upper_arm_right.png",
-      "forearm_right": "/characters/parts/cloth_mil_scout_body_forearm_right.png"
+      "forearm_right": "/characters/parts/cloth_mil_scout_body_forearm_right.png",
+      "cuff": "/characters/parts/cloth_mil_scout_body_cuff.png"
     },
     "mil_scout_feet": {
       "foot_left": "/characters/parts/cloth_mil_scout_feet_foot_left.png",
