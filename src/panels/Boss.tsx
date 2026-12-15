@@ -12,6 +12,7 @@ import { useGame } from '../game/GameContext';
 import { BOSSES } from '../game/bosses';
 import { BOSS_ATTACK_CONFIG, BOSS_ENERGY_MAX, BOSS_ENERGY_PER_HIT, BOSS_SKILLS, bossAttackPrice, roomDropChance } from '../game/survival';
 import styles from '../style/Boss.module.scss';
+import { getBossFightAnimationEvents, type BossFightAnimationSnapshot } from './bossFightAnimation';
 
 const remainingUntilReset = (end: number, now: number): string => {
   const seconds = Math.max(0, Math.ceil((end - now) / 1000));
@@ -89,6 +90,13 @@ export const BossHub = ({ onClose }: { onClose: () => void }) => {
   </div>;
 };
 
+const restartCssAnimation = (element: HTMLElement | null, className: string) => {
+  if (!element) return;
+  element.classList.remove(className);
+  void element.offsetWidth; // сбросить предыдущий проход, чтобы одинаковый удар проигрался снова
+  element.classList.add(className);
+};
+
 export const BossFightPanel = () => {
   const { state, dispatch } = useGame();
   const battle = state.battle;
@@ -100,6 +108,34 @@ export const BossFightPanel = () => {
   }, [bossId]);
   const logRef = useRef<HTMLDivElement>(null);
   const followLog = useRef(true);
+  const playerSpriteRef = useRef<HTMLDivElement>(null);
+  const bossSpriteRef = useRef<HTMLDivElement>(null);
+  const previousAnimationSnapshot = useRef<BossFightAnimationSnapshot | null>(null);
+
+  useEffect(() => {
+    if (!battle || battle.source !== 'boss') {
+      previousAnimationSnapshot.current = null;
+      return;
+    }
+
+    const currentSnapshot: BossFightAnimationSnapshot = {
+      bossId: battle.bossId,
+      startedAt: battle.startedAt,
+      bossHp: battle.bossHp,
+      playerHp: battle.playerHp,
+      lastCounterAt: battle.lastCounterAt,
+    };
+    const events = getBossFightAnimationEvents(previousAnimationSnapshot.current, currentSnapshot);
+    previousAnimationSnapshot.current = currentSnapshot;
+
+    // Не проигрываем задним числом удары, пока окно боя закрыто.
+    if (!state.battleVisible) return;
+    if (events.playerHit) restartCssAnimation(playerSpriteRef.current, styles.playerHurt);
+    else if (events.playerAttack) restartCssAnimation(playerSpriteRef.current, styles.playerAttack);
+    if (events.bossHit) restartCssAnimation(bossSpriteRef.current, styles.bossHit);
+    else if (events.bossAttack) restartCssAnimation(bossSpriteRef.current, styles.bossAttack);
+  }, [battle, state.battleVisible]);
+
   useLayoutEffect(() => { followLog.current = true; }, [battle?.startedAt, state.battleVisible]);
   useLayoutEffect(() => {
     const log = logRef.current;
@@ -116,9 +152,34 @@ export const BossFightPanel = () => {
       <header className={styles.header}><span className={styles.lamp} aria-hidden="true" /><div><small>АРЕНА · ЖЕРТВА МЕМОВ</small><h2>⚔ {battle.bossName}</h2></div><button type="button" onClick={close} aria-label={isActive ? 'Выйти, не останавливая бой' : 'Закрыть итоги'}>{isActive ? 'ВЫЙТИ' : '✕'}</button></header>
       <div className={styles.wallet}><span>❤️ HP {battle.playerHp}/{battle.playerMaxHp}</span><span><ResourceIcon name="energy" /> Энергия заданий {state.energy}</span><span><ResourceIcon name="bullets" /> Пули {state.bullets}</span><span><ResourceIcon name="tokens" /> Жетоны {state.zhetons}</span><span><ResourceIcon name="premium" /> Премиум {state.premiumGold}</span></div>
       <div className={styles.arena}>
-        <div><div className={styles.playerPortrait}><div className={styles.characterSprite}><CharacterParts equipmentIds={state.equipmentIds} className={styles.characterImage} />{!hasEquippedSuit(state.equipmentIds) && state.equipmentIds.includes('shop_cap') && <img className={styles.capOverlay} src="/characters/survivor-cap-v2.png" alt="" />}<HeldWeapon weaponId={state.weapon.id} className={styles.clothingOverlay} /><CuffLayer equipmentIds={state.equipmentIds} className={styles.clothingOverlay} /></div></div><span className={styles.energyLabel}><ResourceIcon name="energy" /> {battle.bossEnergy ?? 0}/{BOSS_ENERGY_MAX}</span><progress className={styles.bossEnergy} max={BOSS_ENERGY_MAX} value={battle.bossEnergy ?? 0} aria-label="Боевая энергия" /><strong>{state.playerName || 'Выживший'}</strong><progress max={battle.playerMaxHp} value={battle.playerHp} aria-label="HP игрока" /></div>
+        <div>
+          <div className={styles.playerPortrait}>
+            <div ref={playerSpriteRef} className={styles.characterSprite}>
+              <CharacterParts equipmentIds={state.equipmentIds} className={styles.characterImage} />
+              {!hasEquippedSuit(state.equipmentIds) && state.equipmentIds.includes('shop_cap') && <img className={styles.capOverlay} src="/characters/survivor-cap-v2.png" alt="" />}
+              <HeldWeapon weaponId={state.weapon.id} className={styles.clothingOverlay} />
+              <CuffLayer equipmentIds={state.equipmentIds} className={styles.clothingOverlay} />
+            </div>
+          </div>
+          <span className={styles.energyLabel}><ResourceIcon name="energy" /> {battle.bossEnergy ?? 0}/{BOSS_ENERGY_MAX}</span>
+          <progress className={styles.bossEnergy} max={BOSS_ENERGY_MAX} value={battle.bossEnergy ?? 0} aria-label="Боевая энергия" />
+          <strong>{state.playerName || 'Выживший'}</strong>
+          <progress max={battle.playerMaxHp} value={battle.playerHp} aria-label="HP игрока" />
+        </div>
         <div className={styles.arenaStatus}><span className={styles.timer}>{battle.coopEncounterId ? `СОВМЕСТНЫЙ БОЙ · УЧАСТНИКОВ: ${battle.coopParticipants ?? 0}` : 'БЕЗ ЛИМИТА ВРЕМЕНИ'}</span>{enraged && <strong className={styles.rageBadge} role="status">🔥 ЯРОСТЬ</strong>}<span>УРОН: {battle.damageDealt}</span><span>СЕРИЯ ×{battle.comboStreak}</span>{battle.blocking && <span>🛡️ Блок активен</span>}{!battle.coopEncounterId && <><span>Комната: {Math.round(chance * 100)}% / 50%</span><progress max={50} value={chance * 100} aria-label="Шанс выпадения комнаты" /></>}{battle.lastHit && <strong key={`${battle.turn}-${battle.lastSkillId}`} className={styles.damage}>−{battle.lastHit.damage}</strong>}</div>
-        <div><div data-tutorial-target="boss-rage" className={`${styles.enemyStage} ${enraged ? styles.enraged : ''}`}><img className={styles.enemyFull} src={enraged ? bossArt.enraged : bossArt.normal} alt={`${battle.bossName}, ${enraged ? 'фаза ярости' : 'обычная фаза'}`} /></div><strong>{battle.bossName} · {battle.bossHp}/{battle.bossMaxHp} HP</strong><progress max={battle.bossMaxHp} value={battle.bossHp} aria-label="HP босса" /></div>
+        <div>
+          <div data-tutorial-target="boss-rage" className={`${styles.enemyStage} ${enraged ? styles.enraged : ''}`}>
+            <div ref={bossSpriteRef} className={styles.enemyActor}>
+              <img
+                className={styles.enemyFull}
+                src={enraged ? bossArt.enraged : bossArt.normal}
+                alt={`${battle.bossName}, ${enraged ? 'фаза ярости' : 'обычная фаза'}`}
+              />
+            </div>
+          </div>
+          <strong>{battle.bossName} · {battle.bossHp}/{battle.bossMaxHp} HP</strong>
+          <progress max={battle.bossMaxHp} value={battle.bossHp} aria-label="HP босса" />
+        </div>
       </div>
       {isActive ? <>
         <p className={styles.energyHint}>Без выбытия по HP и без аптечек. Удар кулаком: +{BOSS_ENERGY_PER_HIT} боевой энергии для приёмов.</p>
