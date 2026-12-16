@@ -1,6 +1,9 @@
 import { isEnraged } from '../../game/enemyArt';
-import type { BossFight, ButtonPosition } from './canvasTypes';
+import type { BossFight, ButtonPosition, FightPlayerArt } from './canvasTypes';
 import { fitFont, getInitials, getRoomName } from './bossCanvasUtils';
+import { drawCharacter } from './drawCharacter';
+import { getVisibleBounds } from './iconBounds';
+import { ENEMY_STRIKE_MS, PLAYER_STRIKE_MS } from './fightAnimation';
 
 const drawFightSprite = (
   ctx: CanvasRenderingContext2D,
@@ -145,6 +148,116 @@ export const getEnemySpriteBounds = (width: number, height: number, imageWidth: 
   return { x: (width - w) / 2, y: top + (availableHeight - h) / 2, width: w, height: h };
 };
 
+// Герой стоит в левом нижнем углу сцены, перед боссом: так его рывок
+// к цели читается на любом размере экрана.
+export const getFightPlayerBounds = (width: number, height: number, aspect = 402 / 600) => {
+  const s = Math.max(0.8, Math.min(1.3, Math.min(width, height) / 700));
+  const pad = Math.round(16 * s);
+  const bottom = Math.max(0, height - pad - (3 * 44 + 2 * 10 + 20 + 24) * s);
+  const ratio = Number.isFinite(aspect) && aspect > 0 ? aspect : 402 / 600;
+  const h = Math.max(0, Math.min(height * 0.44, bottom * 0.62, (width * 0.5) / ratio));
+  const w = h * ratio;
+  return { x: Math.max(4 * s, width * 0.04), y: bottom - h, width: w, height: h };
+};
+
+// Траектория удара: короткий замах назад и резкий выпад вперёд.
+const strikeLunge = (progress: number): number => {
+  if (progress <= 0 || progress >= 1) return 0;
+  if (progress < 0.24) return -0.28 * (progress / 0.24);
+  if (progress < 0.56) {
+    const k = (progress - 0.24) / 0.32;
+    return -0.28 + 1.28 * (1 - Math.pow(1 - k, 2));
+  }
+  const k = (progress - 0.56) / 0.44;
+  return 1 - k * k;
+};
+
+const animationProgress = (start: number, duration: number, now: number): number => {
+  if (!start || now < start) return -1;
+  return Math.min(1, (now - start) / duration);
+};
+
+const drawFightPlayer = (
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  art: FightPlayerArt | undefined,
+  now: number,
+  attackAt: number,
+  hitAt: number
+) => {
+  const s = Math.max(0.8, Math.min(1.3, Math.min(width, height) / 700));
+  const image = art?.characterImage ?? null;
+  const visible = image && image.complete && image.naturalWidth > 0 ? getVisibleBounds(image) : null;
+  const bounds = getFightPlayerBounds(width, height, visible ? visible.w / visible.h : undefined);
+
+  // Замах игрока: выпад вправо, к центру экрана, где стоит враг.
+  const strike = animationProgress(attackAt, PLAYER_STRIKE_MS, now);
+  const lunge = strike >= 0 && strike <= 1 ? strikeLunge(strike) : 0;
+  const dx = lunge * Math.min(width * 0.3, 150);
+  const dy = -Math.max(0, lunge) * 10 * s;
+
+  // Враг достал героя: короткая тряска и красная подсветка.
+  const hurt = animationProgress(hitAt, 360, now);
+  const hurtShake = hurt >= 0 && hurt < 1 ? Math.sin(hurt * Math.PI * 5) * (1 - hurt) * 11 * s : 0;
+  const baseX = bounds.x + bounds.width / 2 + dx + hurtShake;
+  const groundY = bounds.y + bounds.height;
+  const baseY = groundY + dy;
+
+  // Тень под ногами держит фигуру на «полу» сцены.
+  ctx.save();
+  ctx.globalAlpha = 0.42;
+  ctx.fillStyle = '#000000';
+  ctx.beginPath();
+  ctx.ellipse(baseX, groundY, bounds.width * 0.4, Math.max(6 * s, bounds.height * 0.035), 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  if (hurt >= 0 && hurt < 1) {
+    const glow = ctx.createRadialGradient(baseX, bounds.y + bounds.height * 0.45, 0, baseX, bounds.y + bounds.height * 0.45, bounds.width * 0.6);
+    glow.addColorStop(0, `rgba(255, 70, 50, ${0.42 * (1 - hurt)})`);
+    glow.addColorStop(1, 'rgba(255, 70, 50, 0)');
+    ctx.save();
+    ctx.fillStyle = glow;
+    ctx.fillRect(baseX - bounds.width * 0.75, bounds.y, bounds.width * 1.5, bounds.height);
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.translate(baseX, baseY);
+  ctx.rotate(lunge * 0.07);
+  if (hurt >= 0 && hurt < 1) ctx.filter = 'brightness(1.35) saturate(1.6)';
+  ctx.translate(-baseX, -baseY);
+  drawCharacter(
+    ctx,
+    { x: bounds.x + dx + hurtShake, y: bounds.y + dy, width: bounds.width, height: bounds.height },
+    art?.characterImage ?? null,
+    art?.appearanceColor ?? '#d4a574',
+    art?.capImage ?? null,
+    art?.clothingImages ?? [],
+    art?.heldWeaponImage ?? null,
+    art?.partLayers ?? [],
+    art?.cuffImages ?? []
+  );
+  ctx.restore();
+
+  // След удара: дуга перед героем в момент попадания.
+  const slash = animationProgress(attackAt + PLAYER_STRIKE_MS * 0.3, 240, now);
+  if (slash >= 0 && slash < 1) {
+    ctx.save();
+    ctx.globalAlpha = (1 - slash) * 0.75;
+    ctx.strokeStyle = '#fff2b0';
+    ctx.lineWidth = Math.max(2, 5 * s);
+    ctx.lineCap = 'round';
+    const cx = bounds.x + bounds.width * 0.9 + dx;
+    const cy = bounds.y + bounds.height * 0.38;
+    ctx.beginPath();
+    ctx.arc(cx, cy, bounds.width * 0.28, -0.9, 0.9);
+    ctx.stroke();
+    ctx.restore();
+  }
+};
+
 export const drawBossFight = (
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -154,7 +267,8 @@ export const drawBossFight = (
   hX: number,
   hY: number,
   buttons: ButtonPosition[],
-  bossImage: HTMLImageElement | null = null
+  bossImage: HTMLImageElement | null = null,
+  playerArt?: FightPlayerArt
 ) => {
   const now = performance.now();
 
@@ -163,25 +277,45 @@ export const drawBossFight = (
   ctx.fillRect(0, 0, width, height);
 
   const hitWindow = 340;
-  const hurt = (t: number) => Math.min(1, (now - t) / hitWindow);
+  // -1 — попадание ещё не наступило (анимации заранее не запускаются).
+  const hurt = (t: number) => animationProgress(t, hitWindow, now);
   const bossHurt = hurt(fight.bossHitAt);
   const playerHurt = hurt(fight.playerHitAt);
+  const enraged = isEnraged(fight.bossHp, fight.bossMaxHp);
 
   // Босс на весь экран + лёгкая анимация:
-  // «дыхание», покачивание в простое, тряска при попадании
-  const bossShake = bossHurt < 1 ? Math.sin(bossHurt * Math.PI * 5) * (1 - bossHurt) * 14 : 0;
-  const bossBreath = 1 + Math.sin(now / 900) * 0.02;
+  // «дыхание», покачивание в простое, тряска при попадании и рывок к герою.
+  // Во второй фазе он меняет стойку: приседает, наклоняется вперёд и дрожит.
+  const bossShake = bossHurt >= 0 && bossHurt < 1 ? Math.sin(bossHurt * Math.PI * 5) * (1 - bossHurt) * 14 : 0;
+  const counter = animationProgress(fight.bossAttackAt ?? 0, ENEMY_STRIKE_MS, now);
+  const counterLunge = counter >= 0 && counter <= 1 ? Math.sin(counter * Math.PI) : 0;
+  const bossStrikeX = -counterLunge * Math.min(width * 0.16, 110);
+  const bossStrikeY = counterLunge * 6;
+  const bossBreath = 1 + Math.sin(now / (enraged ? 520 : 900)) * (enraged ? 0.03 : 0.02) + counterLunge * 0.04;
   const idleY = Math.sin(now / 520) * 6;
+  const rageTremble = enraged ? Math.sin(now / 47) * 1.8 : 0;
+  const rageSway = enraged ? Math.sin(now / 600) * 3 : 0;
+  const rageTilt = enraged ? Math.sin(now / 640) * 0.018 : 0;
+  const bossBounds = bossImage && bossImage.complete && bossImage.naturalWidth > 0
+    ? getEnemySpriteBounds(width, height, bossImage.naturalWidth, bossImage.naturalHeight)
+    : null;
 
   ctx.save();
-  ctx.translate(bossShake, idleY);
+  ctx.translate(bossShake + bossStrikeX + rageTremble, idleY + bossStrikeY);
+  if (enraged) {
+    const pivotX = bossBounds ? bossBounds.x + bossBounds.width / 2 : width / 2;
+    const pivotY = bossBounds ? bossBounds.y + bossBounds.height : height / 2;
+    ctx.translate(pivotX + rageSway, pivotY + Math.abs(Math.sin(now / 480)) * 5);
+    ctx.rotate(-0.035 + rageTilt);
+    ctx.scale(1.06, 0.94);
+    ctx.translate(-pivotX, -pivotY);
+  }
   ctx.translate(width / 2, height / 2);
   ctx.scale(bossBreath, bossBreath);
   ctx.translate(-width / 2, -height / 2);
 
-  if (bossImage && bossImage.complete && bossImage.naturalWidth > 0) {
-    const bounds = getEnemySpriteBounds(width, height, bossImage.naturalWidth, bossImage.naturalHeight);
-    ctx.drawImage(bossImage, bounds.x, bounds.y, bounds.width, bounds.height);
+  if (bossBounds) {
+    ctx.drawImage(bossImage!, bossBounds.x, bossBounds.y, bossBounds.width, bossBounds.height);
   } else {
     // Запасной вариант, если картинка не загрузилась
     const size = Math.min(width, height) * 0.65;
@@ -197,8 +331,11 @@ export const drawBossFight = (
   }
   ctx.restore();
 
+  // Главный герой: выпад по кнопке и ответная тряска, когда бьёт враг.
+  drawFightPlayer(ctx, width, height, playerArt, now, fight.playerAttackAt ?? 0, fight.playerHitAt);
+
   // Красная вспышка на весь экран, когда босс получает урон
-  if (bossHurt < 1) {
+  if (bossHurt >= 0 && bossHurt < 1) {
     ctx.save();
     ctx.globalAlpha = (1 - bossHurt) * 0.35;
     ctx.fillStyle = '#ff2222';
@@ -207,7 +344,7 @@ export const drawBossFight = (
   }
 
   // Затемнение, когда бьёт босс
-  if (playerHurt < 1) {
+  if (playerHurt >= 0 && playerHurt < 1) {
     ctx.save();
     ctx.globalAlpha = (1 - playerHurt) * 0.4;
     const vignette = ctx.createRadialGradient(
@@ -251,16 +388,18 @@ export const drawBossFight = (
   const barH = Math.round(20 * s);
   drawHpBar(ctx, uiX, pad + Math.round(36 * s), uiW, barH, fight.bossHp, fight.bossMaxHp, 'БОСС');
 
-  if (isEnraged(fight.bossHp, fight.bossMaxHp)) {
+  if (enraged) {
     ctx.fillStyle = '#ff6a44';
     ctx.font = `bold ${Math.round(13 * s)}px Arial`;
     ctx.textAlign = 'right';
     ctx.fillText('ЯРОСТЬ', uiX + uiW - 4, pad + Math.round(36 * s) + barH + Math.round(16 * s));
   }
 
-  // Урон по боссу — всплывает по центру экрана (крит — оранжевый, 3-й этап)
-  if (fight.lastDamage > 0 && now - fight.bossHitAt < 800) {
-    const p = (now - fight.bossHitAt) / 800;
+  // Урон по боссу — всплывает по центру экрана (крит — оранжевый, 3-й этап).
+  // Отсчёт начинается только после того, как удар визуально долетел до врага.
+  const damageP = animationProgress(fight.bossHitAt, 800, now);
+  if (fight.lastDamage > 0 && damageP >= 0 && damageP < 1) {
+    const p = damageP;
     ctx.save();
     ctx.globalAlpha = 1 - p;
     ctx.fillStyle = fight.crit ? '#ff8c1a' : '#ffe066';
@@ -271,8 +410,9 @@ export const drawBossFight = (
   }
 
   // Промах — серым над боссом (3-й этап)
-  if (fight.missAt && now - fight.missAt < 700) {
-    const p = (now - fight.missAt) / 700;
+  const missP = animationProgress(fight.missAt, 700, now);
+  if (missP >= 0 && missP < 1) {
+    const p = missP;
     ctx.save();
     ctx.globalAlpha = 1 - p;
     ctx.fillStyle = '#b9b9c4';
@@ -393,7 +533,8 @@ export const drawBossFight = (
     const gold = fight.reward?.gold ?? 0;
     const bullets = fight.reward?.bullets ?? 0;
     const appearedAt = fight.endedAt ?? now;
-    const p = Math.min(1, (now - appearedAt) / 260);
+    const p = Math.max(0, Math.min(1, (now - appearedAt) / 260));
+    if (p <= 0) return;
 
     ctx.save();
     ctx.globalAlpha = 0.6 * p;

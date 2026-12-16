@@ -258,7 +258,11 @@ export const useCanvas = (
     const bounds = characterImage && characterImage.complete && characterImage.naturalWidth > 0 && characterImage.naturalHeight > 0
       ? getVisibleBounds(characterImage) : null;
     const characterPosition = getCharacterPosition(w, h, bounds ? bounds.w / bounds.h : undefined);
-    drawCharacter(ctx, characterPosition, characterImage, appearanceColor, capImage, clothingImages, heldWeaponImage, partLayers, cuffImages);
+    // На главном экране персонаж дышит: плавно поднимается и опускается torso целиком.
+    const homeVisible = !battle && !showMap && !showProfile && !showBossModal && !showRoomModal;
+    const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const breath = homeVisible && !reducedMotion ? Math.sin(performance.now() / 620) : 0;
+    drawCharacter(ctx, characterPosition, characterImage, appearanceColor, capImage, clothingImages, heldWeaponImage, partLayers, cuffImages, breath);
     // Прямоугольник полного спрайта для DOM-слоя мигающих линий костюма.
     // Линии живут только на домашнем экране: бой (рейд, арена, миссия), карта,
     // профиль и окно комнаты рисуются поверх персонажа — иначе трещины висели бы
@@ -322,7 +326,16 @@ export const useCanvas = (
       bossScrollRef.current,
       bossImage,
       mapMessage,
-      lockedRoomsRemain
+      lockedRoomsRemain,
+      {
+        characterImage,
+        partLayers,
+        cuffImages,
+        clothingImages,
+        heldWeaponImage,
+        capImage,
+        appearanceColor,
+      }
     );
 
     buttonPositionsRef.current = buttons;
@@ -451,6 +464,21 @@ export const useCanvas = (
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [clothingImages]);
+
+  // Дыхание персонажа на главном экране: канвас в покое статичен, поэтому
+  // перерисовываем его циклично, пока открыт главный экран (в скрытой вкладке — пауза).
+  useEffect(() => {
+    if (battle || showMap || showProfile || showBossModal || showRoomModal || !characterImage) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    let frame = 0;
+    let previous = 0;
+    const tick = (now: number) => {
+      if (!document.hidden && now - previous >= 33) { previous = now; renderRef.current(); }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [battle, showMap, showProfile, showBossModal, showRoomModal, characterImage]);
 
   // Любое изменение боссов (например, обновилось HP) требует нового кадра
   useEffect(() => {

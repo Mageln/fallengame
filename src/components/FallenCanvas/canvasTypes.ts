@@ -1,4 +1,5 @@
 import type { BattleState } from '../../game/types';
+import type { PartImage } from '../partComposite';
 
 export interface ButtonPosition {
   x: number;
@@ -81,6 +82,17 @@ export interface BossData {
   roomReward?: string; // id комнаты, которая выпадает при убийстве (напр. 'location2')
 }
 
+// Слои главного героя для сцены боя: тело, одежда, оружие и кепка.
+export interface FightPlayerArt {
+  characterImage?: HTMLImageElement | null;
+  partLayers?: PartImage[];
+  cuffImages?: PartImage[];
+  clothingImages?: HTMLImageElement[];
+  heldWeaponImage?: HTMLImageElement | null;
+  capImage?: HTMLImageElement | null;
+  appearanceColor?: string;
+}
+
 // Состояние боя с боссом — модальное окно поверх остального интерфейса.
 // Временные значения (текущее ХП, тайминги анимаций) живут в компоненте,
 // отрисовка полностью строится от них и от performance.now().
@@ -95,6 +107,9 @@ export interface BossFight {
   startedAt: number;
   bossHitAt: number;
   playerHitAt: number;
+  // Начало замаха игрока и ответного удара врага (анимация по очереди)
+  playerAttackAt?: number;
+  bossAttackAt?: number;
   missAt: number;
   lastDamage: number;
   crit: boolean;

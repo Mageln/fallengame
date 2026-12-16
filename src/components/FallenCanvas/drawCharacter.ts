@@ -50,10 +50,21 @@ export const drawCharacter = (
   clothingImages: HTMLImageElement[] = [],
   heldWeaponImage: HTMLImageElement | null = null,
   partLayers: PartImage[] = [],
-  cuffLayers: PartImage[] = []
+  cuffLayers: PartImage[] = [],
+  // Дыхание: -1..1, 0 — обычная статичная поза. Тело слегка поднимается и расширяется от ступней.
+  breath = 0
 ) => {
   const usable = (image: HTMLImageElement | null | undefined): image is HTMLImageElement =>
     Boolean(image && image.complete && image.naturalWidth > 0 && image.naturalHeight > 0);
+  const breathing = Number.isFinite(breath) && breath !== 0;
+  if (breathing) {
+    const anchorX = position.x + position.width / 2;
+    const anchorY = position.y + position.height;
+    ctx.save();
+    ctx.translate(anchorX, anchorY);
+    ctx.scale(1 + breath * 0.004, 1 + breath * 0.009);
+    ctx.translate(-anchorX, -anchorY);
+  }
   // Детали и оружие лежат в полном кадре 402×600, а position описывает только
   // видимый силуэт персонажа. Пересчитываем прямоугольник как для обычного спрайта,
   // иначе фигура втискивается в узкие границы силуэта и выглядит сжатой.
@@ -80,6 +91,7 @@ export const drawCharacter = (
       const capPosition = getCapPosition(position, visible, 402, 600, capImage.naturalWidth, capImage.naturalHeight);
       ctx.drawImage(capImage, capPosition.x, capPosition.y, capPosition.width, capPosition.height);
     }
+    if (breathing) ctx.restore();
     return;
   }
   if (characterImage && characterImage.complete && characterImage.naturalWidth > 0 && characterImage.naturalHeight > 0) {
@@ -142,4 +154,5 @@ export const drawCharacter = (
       ctx.drawImage(capImage, position.x + position.width * 0.32, position.y, position.width * 0.36, position.width * 0.36 * capImage.naturalHeight / capImage.naturalWidth);
     }
   }
+  if (breathing) ctx.restore();
 };

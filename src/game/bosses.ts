@@ -1,7 +1,3 @@
-// Реестр боссов игрового слоя.
-// ID совпадают с id боссов в отрисовке (src/components/FallenCanvas/bosses.ts),
-// чтобы канвас и логика говорили об одном и том же боссе.
-
 export interface BossDef {
   id: string;
   name: string;
@@ -19,7 +15,6 @@ export interface BossDef {
 }
 
 export const BOSSES: BossDef[] = [
-  // Канвасные боссы (id совпадают с FAKE_BOSSES для совместимости)
   {
     id: '1',
     name: 'Михалыч',

@@ -1,7 +1,7 @@
 // Отрисовка UI внутри Canvas
 
-import type { ButtonPosition, UIFlags, MapRaid, GameData, ProfileData, BossData, HoverAnim } from './canvasTypes';
-export type { ButtonPosition, UIFlags, MapRaid, GameData, ProfileData, BossData, BossFight, HoverAnim } from './canvasTypes';
+import type { ButtonPosition, UIFlags, MapRaid, GameData, ProfileData, BossData, HoverAnim, FightPlayerArt } from './canvasTypes';
+export type { ButtonPosition, UIFlags, MapRaid, GameData, ProfileData, BossData, BossFight, HoverAnim, FightPlayerArt } from './canvasTypes';
 import { drawProfile } from './drawProfile';
 import { getVisibleBounds } from './iconBounds';
 import { drawShelterDoor } from './shelter';
@@ -684,7 +684,8 @@ export const drawUI = (
   bossScroll: number = 0,
   bossImage: HTMLImageElement | null = null,
   mapMessage: string = '',
-  lockedRoomsRemain: boolean = false
+  lockedRoomsRemain: boolean = false,
+  playerArt?: FightPlayerArt
 ): ButtonPosition[] => {
   const buttons: ButtonPosition[] = [];
   
@@ -741,7 +742,7 @@ export const drawUI = (
     trackFightHit(flags.battle);
     const fight = battleToFight(flags.battle, fightAnim, flags.battleResources);
     const fightButtons: ButtonPosition[] = [];
-    drawBossFight(ctx, width, height, fight, icons, hoveredX, hoveredY, fightButtons, bossImage);
+    drawBossFight(ctx, width, height, fight, icons, hoveredX, hoveredY, fightButtons, bossImage, playerArt);
     return fightButtons;
   }
 
