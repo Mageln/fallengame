@@ -1,5 +1,19 @@
 """Pose and grip anchors used by the per-weapon hand build pipeline."""
 
+# These weapon previews use a separate unmasked prop composite so items remain
+# complete when shown without the character's forearm in the store card.
+SHOP_WEAPON_IDS = frozenset({
+    'shop_knuckles',
+    'shop_bat',
+    'shop_pistol',
+    'shop_smg',
+    'shop_rifle',
+    'shop_branch',
+    'shop_deagle',
+    'shop_m4a4',
+    'shop_awp',
+})
+
 # Every weapon gets its own generated hand layer. The initial shapes are grouped
 # by grip type; moving an ID here changes only that weapon's hand pose.
 HAND_POSE_FOR_WEAPON: dict[str, str] = {

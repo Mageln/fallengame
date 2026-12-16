@@ -37,6 +37,22 @@ test('every supported weapon has its own full-frame hand layer', async () => {
   }
 });
 
+test('shop weapons keep full-frame gameplay sprites and tight standalone previews', async () => {
+  for (const { weapon } of SHOP_WEAPONS) {
+    const gameSprite = await readFile(`public/characters/weapons/${weapon.id}.png`);
+    assert.equal(gameSprite.subarray(1, 4).toString(), 'PNG', `${weapon.id} gameplay sprite`);
+    assert.equal(gameSprite.readUInt32BE(16), 402, `${weapon.id} gameplay width`);
+    assert.equal(gameSprite.readUInt32BE(20), 600, `${weapon.id} gameplay height`);
+
+    const preview = await readFile(`public/characters/weapons/hand/${weapon.id}.png`);
+    assert.equal(preview.subarray(1, 4).toString(), 'PNG', `${weapon.id} preview`);
+    const width = preview.readUInt32BE(16);
+    const height = preview.readUInt32BE(20);
+    assert.ok(width > 0 && width < 402, `${weapon.id} preview width ${width}`);
+    assert.ok(height > 0 && height < 600, `${weapon.id} preview height ${height}`);
+  }
+});
+
 test('weapon component displays its picture and keeps a fallback for unknown saved weapons', () => {
   const html = renderToStaticMarkup(React.createElement(WeaponImage, { weapon: SHOP_WEAPONS[0].weapon }));
   assert.match(html, /\/weapon\/shop_knuckles.jpg/); assert.match(html, /Кастет выжившего/);
