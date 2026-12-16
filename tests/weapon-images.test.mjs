@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, after } from 'node:test';
-import { access } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { createServer } from 'vite';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -24,6 +24,17 @@ test('every shop and existing weapon has an available allowlisted image', async 
   for (const item of SHOP_WEAPONS) assert.equal(item.image, weaponImage(item.weapon.id));
   assert.equal(weaponImage('__proto__'), undefined);
   assert.equal(weaponImage('../../something'), undefined);
+});
+
+test('every supported weapon has its own full-frame hand layer', async () => {
+  const ids = new Set([...SHOP_WEAPONS.map(item => item.weapon.id), ...WEAPONS.map(weapon => weapon.id)]);
+  assert.equal(ids.size, 25);
+  for (const id of ids) {
+    const image = await readFile(`tools/weapon-layers/hands/${id}.png`);
+    assert.equal(image.subarray(1, 4).toString(), 'PNG', id);
+    assert.equal(image.readUInt32BE(16), 402, `${id} hand width`);
+    assert.equal(image.readUInt32BE(20), 600, `${id} hand height`);
+  }
 });
 
 test('weapon component displays its picture and keeps a fallback for unknown saved weapons', () => {
