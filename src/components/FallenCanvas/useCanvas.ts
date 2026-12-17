@@ -317,8 +317,9 @@ export const useCanvas = (
       { characterImage, bodyParts, appearanceColor }
     );
 
-    // Обновляем один DOM-кадр после drawUI: fightAnim уже синхронизирован тем же
-    // рендером, поэтому одежда и оружие повторяют выпад и реакцию тела на попадание.
+    // Обновляем компактную рамку и полноразмерный DOM-арт после drawUI:
+    // fightAnim уже синхронизирован тем же рендером, поэтому слои повторяют
+    // выпад и реакцию тела на попадание, а overflow арта не раздувает рамку.
     const layerRoot = characterLayersRef.current;
     const layerFrame = characterFrameRef.current;
     const layerArtwork = characterArtworkRef.current;
@@ -339,17 +340,24 @@ export const useCanvas = (
         layerFrame.style.top = `${overlayPosition.y}px`;
         layerFrame.style.width = `${overlayPosition.width}px`;
         layerFrame.style.height = `${overlayPosition.height}px`;
-        layerArtwork.style.left = `${frame.x - overlayPosition.x}px`;
-        layerArtwork.style.top = `${frame.y - overlayPosition.y}px`;
+        layerArtwork.style.left = `${frame.x}px`;
+        layerArtwork.style.top = `${frame.y}px`;
         layerArtwork.style.width = `${frame.width}px`;
         layerArtwork.style.height = `${frame.height}px`;
-        layerFrame.style.transformOrigin = `${originX - overlayPosition.x}px ${originY - overlayPosition.y}px`;
-        layerFrame.style.transform = pose
+        const layerTransform = pose
           ? `rotate(${pose.rotation}rad)`
           : breath
             ? `scale(${1 + breath * 0.004}, ${1 + breath * 0.009})`
             : 'none';
-        layerFrame.style.filter = pose?.hurtActive ? 'brightness(1.35) saturate(1.6)' : 'none';
+        const layerFilter = pose?.hurtActive ? 'brightness(1.35) saturate(1.6)' : 'none';
+        layerFrame.style.transformOrigin = `${originX - overlayPosition.x}px ${originY - overlayPosition.y}px`;
+        layerFrame.style.transform = layerTransform;
+        layerFrame.style.filter = layerFilter;
+        // Artwork is a sibling so the selected frame stays body-sized even though
+        // transparent sprite margins and held weapons overflow the body's bounds.
+        layerArtwork.style.transformOrigin = `${originX - frame.x}px ${originY - frame.y}px`;
+        layerArtwork.style.transform = layerTransform;
+        layerArtwork.style.filter = layerFilter;
       }
     }
 

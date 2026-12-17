@@ -52,4 +52,9 @@ test('the cap is a DOM layer while Canvas draws only the base body', () => {
   const capTag = html.match(/<img[^>]*data-character-layer="cap"[^>]*>/)?.[0];
   assert.ok(capTag, 'the cap renders in the DOM overlay');
   assert.match(capTag, /left:[0-9.]+%;top:[0-9.]+%;width:[0-9.]+%;height:[0-9.]+%;z-index:1200/);
+  const frameStart = html.indexOf('characterFrame');
+  const frameEnd = html.indexOf('</div>', frameStart);
+  const artworkStart = html.indexOf('characterArtwork', frameEnd);
+  assert.ok(frameStart >= 0 && artworkStart > frameEnd, 'the full-size artwork is a sibling of the compact frame');
+  assert.doesNotMatch(html.slice(frameStart, frameEnd), /data-character-layer=/, 'the frame has no overflowing artwork children');
 });
