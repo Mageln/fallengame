@@ -1,5 +1,6 @@
 import { tutorialCarouselOffset } from './tutorialTargets';
 import type { TutorialCanvas } from './tutorialTargets';
+import { canvasButtonAtPoint } from './canvasCursor';
 import { useRef, useEffect, useCallback } from 'react';
 import type { BattleState } from '../../game/types';
 import { GameIcons, Task } from './types';
@@ -362,6 +363,8 @@ export const useCanvas = (
     }
 
     buttonPositionsRef.current = buttons;
+    const canvasCursor = canvasButtonAtPoint(buttons, hoveredRef.current.x, hoveredRef.current.y) ? 'pointer' : 'default';
+    if (canvas.style.cursor !== canvasCursor) canvas.style.cursor = canvasCursor;
     const guideCanvas = canvas as TutorialCanvas;
     guideCanvas.tutorialButtons = buttons;
     guideCanvas.revealTutorialButton = (id) => {
@@ -649,10 +652,10 @@ export const useCanvas = (
       // Курсор двигается — сбрасываем таймер "удержания" для тряски
       stillSinceRef.current = performance.now();
 
-      // Определяем иконку под курсором (только кликабельные зоны)
-      const hit = buttonPositionsRef.current.find(
-        btn => newX > btn.x && newX < btn.x + btn.width && newY > btn.y && newY < btn.y + btn.height
-      );
+      // Курсор становится указателем только над реальной кнопкой Canvas.
+      const hit = canvasButtonAtPoint(buttonPositionsRef.current, newX, newY);
+      const cursor = hit ? 'pointer' : 'default';
+      if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
       const id = hit ? hit.id : null;
       if (id !== hoverTargetRef.current) {
         hoverTargetRef.current = id;
@@ -670,6 +673,7 @@ export const useCanvas = (
   const handleMouseLeave = useCallback(() => {
     hoveredRef.current = { x: 0, y: 0 };
     hoverTargetRef.current = null;
+    if (canvasRef.current) canvasRef.current.style.cursor = 'default';
     startAnimLoop();
   }, [startAnimLoop]);
 
