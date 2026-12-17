@@ -37,6 +37,7 @@ test('the live canvas layers use the shared fight pose and preserve breath on th
   assert.match(source, /getFightPlayerPose\(w, h, characterImage, performance\.now\(\), fightAnim\.playerAttackAt, fightAnim\.playerHitAt\)/);
   assert.match(source, /layerFrame\.style\.transformOrigin/);
   assert.match(source, /scale\(\$\{1 \+ breath \* 0\.004\}, \$\{1 \+ breath \* 0\.009\}\)/);
-  assert.match(source, /drawCharacter\(ctx, characterPosition, characterImage, appearanceColor, null, \[\], null, bodyParts, \[\], breath\)/);
-  assert.match(fight, /const bodyParts = art\?\.partLayers\?\.filter\(layer => layer\.kind !== 'clothing'\)/);
+  assert.match(source, /drawCharacter\(ctx, characterPosition, characterImage, appearanceColor, bodyParts, breath\)/);
+  assert.match(fight, /art\?\.bodyParts \?\? \[\]/);
+  assert.doesNotMatch(source, /heldWeaponImage|clothingImages|capImage|cuffImages/);
 });

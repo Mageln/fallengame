@@ -82,10 +82,15 @@ test('character overlay renders only equipped known items in matching order and 
   assert.match(html, /shop_pants.svg/); assert.match(html, /shop_boots.svg/); assert.doesNotMatch(html, /not-a-real-asset/);
   const calls = []; const ctx = { drawImage: (...args) => calls.push(args) };
   const character = { complete: true, naturalWidth: 402, naturalHeight: 600 };
+  const body = { complete: true, naturalWidth: 402, naturalHeight: 600 };
   const pants = { complete: true, naturalWidth: 402, naturalHeight: 600 };
   const p = { x: 10, y: 20, width: 201, height: 300 };
-  drawCharacter(ctx, p, character, '#fff', null, [pants]);
-  assert.deepEqual(calls[1], [pants, 0, 0, 402, 600, 10, 20, 201, 300]);
+  drawCharacter(ctx, p, character, '#fff', [
+    { image: body, part: 'torso', kind: 'body' },
+    { image: pants, part: 'legs', kind: 'clothing', itemId: 'legs_traveler' },
+  ]);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], body, 'Canvas renders body parts but not DOM clothing');
 });
 
 test('new room backgrounds exist and existing room skin IDs resolve to new images', async () => {
@@ -120,36 +125,44 @@ test('military parts sell for either currency with balance checks; legacy items 
   }
 });
 
-test('premium clothing uses animated styles in overlays and glow when rendered on canvas', () => {
+test('premium clothes glow in the DOM overlay while Canvas draws only the body', () => {
   const html = renderToStaticMarkup(React.createElement(ClothingLayers, { equipmentIds: ['head_volt', 'legs_cosmic'], className: 'layer' }));
   assert.equal((html.match(/animated-clothing/g) ?? []).length, 2);
   assert.match(html, /--clothing-glow:#4cdfff/); assert.match(html, /--clothing-glow:#d88fff/);
-  const calls = []; const ctx = { drawImage: (...args) => calls.push(args), save: () => calls.push('save'), restore: () => calls.push('restore') };
-  const character = { complete: true, naturalWidth: 402, naturalHeight: 600 };
-  const item = { complete: true, naturalWidth: 402, naturalHeight: 600, dataset: { clothingId: 'head_volt' } };
-  drawCharacter(ctx, { x: 0, y: 0, width: 201, height: 300 }, character, '#fff', null, [item]);
-  assert.equal(calls[1], 'save'); assert.equal(calls[2][0], item); assert.equal(calls[3], 'restore');
-  assert.equal(ctx.shadowColor, '#4cdfff');
+  const body = { complete: true, naturalWidth: 402, naturalHeight: 600 };
+  const item = { complete: true, naturalWidth: 402, naturalHeight: 600 };
+  const calls = []; const ctx = { drawImage: (...args) => calls.push(args) };
+  drawCharacter(ctx, { x: 0, y: 0, width: 201, height: 300 }, body, '#fff', [
+    { image: body, part: 'torso', kind: 'body' },
+    { image: item, part: 'head', kind: 'clothing', itemId: 'head_volt' },
+  ]);
+  assert.deepEqual(calls.map(call => call[0]), [body]);
+
+  const layerHtml = renderToStaticMarkup(React.createElement(CanvasCharacterLayers, {
+    layerRootRef: { current: null }, frameRef: { current: null },
+    partLayers: [
+      { image: body, part: 'torso', kind: 'body' },
+      { image: item, part: 'head', kind: 'clothing', itemId: 'head_volt' },
+    ],
+    cuffImages: [], clothingImages: [], heldWeaponImage: null, capImage: null,
+  }));
+  assert.match(layerHtml, /data-item-id="head_volt"/);
+  assert.match(layerHtml, /animated-clothing/);
+  assert.match(layerHtml, /--clothing-glow:#4cdfff/);
 });
 
-test('part-based outfits preserve the clothing, weapon and cuff order and apply item glow', () => {
+test('base-body canvas renderer never draws equipped clothing or cuffs', () => {
   const ctxCalls = [];
-  const ctx = {
-    drawImage: (...args) => ctxCalls.push(args),
-    save: () => ctxCalls.push('save'),
-    restore: () => ctxCalls.push('restore'),
-  };
+  const ctx = { drawImage: (...args) => ctxCalls.push(args) };
   const image = () => ({ complete: true, naturalWidth: 402, naturalHeight: 600 });
-  const body = image(); const torso = image(); const sleeve = image(); const weapon = image(); const cuff = image();
-  drawCharacter(ctx, { x: 0, y: 0, width: 201, height: 300 }, image(), '#fff', null, [], weapon, [
+  const body = image(); const torso = image(); const sleeve = image(); const cuff = image();
+  drawCharacter(ctx, { x: 0, y: 0, width: 201, height: 300 }, image(), '#fff', [
     { image: body, part: 'torso', kind: 'body' },
     { image: torso, part: 'torso', kind: 'clothing', itemId: 'body_toxic' },
     { image: sleeve, part: 'forearm_right', kind: 'clothing', itemId: 'body_toxic' },
-  ], [{ image: cuff, part: 'forearm_right', kind: 'clothing', itemId: 'body_toxic' }]);
-
-  assert.deepEqual(ctxCalls.filter(Array.isArray).map(call => call[0]), [body, torso, sleeve, weapon, cuff]);
-  assert.equal(ctxCalls.filter(call => call === 'save').length, 2, 'outfit and sleeve glow are saved independently');
-  assert.equal(ctx.shadowColor, '#a1ff42');
+    { image: cuff, part: 'forearm_right', kind: 'clothing', itemId: 'body_toxic' },
+  ]);
+  assert.deepEqual(ctxCalls.map(call => call[0]), [body]);
 });
 
 test('game DOM layers keep body off the overlay and stack clothing, weapon hand, cuff, then cap', async () => {
@@ -232,25 +245,32 @@ test('animated suit is bought with either currency and hides clothing only visua
   assert.ok(webp.includes(Buffer.from('ANIM')), 'линии должны мигать за счёт анимации внутри файла');
 });
 
-test('canvas draws the static suit before the weapon and leaves blinking lines to the DOM layer', () => {
+test('Canvas never draws suit, effect, cap, weapon, or cuff layers', async () => {
   const calls = [];
-  const ctx = { drawImage: (...args) => calls.push(args), save: () => {}, restore: () => {} };
+  const ctx = { drawImage: (...args) => calls.push(args) };
   const image = { complete: true, naturalWidth: 402, naturalHeight: 600 };
-  const suit = { ...image, dataset: { clothingId: 'suit_fire' } };
-  const lines = { ...image, dataset: { clothingId: 'suit_fire_lines' } };
-  const weapon = { ...image };
-  drawCharacter(ctx, { x: 0, y: 0, width: 201, height: 300 }, image, '#fff', null, [suit, lines], weapon);
-  assert.deepEqual(calls.map(c => c[0]), [image, suit, weapon]);
-  assert.equal(calls[1].length, 5);
+  const suit = { ...image };
+  const lines = { ...image };
+  drawCharacter(ctx, { x: 0, y: 0, width: 201, height: 300 }, image, '#fff', [
+    { image, part: 'torso', kind: 'body' },
+    { image: suit, part: 'torso', kind: 'clothing', itemId: 'suit_fire' },
+    { image: lines, part: 'torso', kind: 'clothing', itemId: 'suit_fire_lines' },
+  ]);
+  assert.deepEqual(calls.map(call => call[0]), [image]);
+  const source = await readFile('src/components/FallenCanvas/drawCharacter.ts', 'utf8');
+  assert.doesNotMatch(source, /heldWeaponImage|clothingImages|capImage|cuffLayers/);
 });
 
 test('suit effects and the rest of the outfit use the shared DOM frame in combat', async () => {
   const source = await readFile('src/components/FallenCanvas/useCanvas.ts', 'utf8');
   const fight = await readFile('src/components/FallenCanvas/drawBossFight.ts', 'utf8');
   const layers = await readFile('src/components/FallenCanvas/CanvasCharacterLayers.tsx', 'utf8');
+  const canvasTypes = await readFile('src/components/FallenCanvas/canvasTypes.ts', 'utf8');
   assert.match(source, /getFightPlayerPose\(w, h, characterImage, performance\.now\(\), fightAnim\.playerAttackAt, fightAnim\.playerHitAt\)/);
   assert.match(source, /layerFrame\.style\.transformOrigin/);
-  assert.match(fight, /const bodyParts = art\?\.partLayers\?\.filter\(layer => layer\.kind !== 'clothing'\)/);
+  assert.match(fight, /art\?\.bodyParts \?\? \[\]/);
+  assert.doesNotMatch(source, /heldWeaponImage|clothingImages|capImage|cuffImages/);
+  assert.doesNotMatch(canvasTypes, /heldWeaponImage|clothingImages|capImage|cuffImages/);
   assert.match(layers, /effectImages = clothingImages\.filter\(image => isSuitLines/);
   assert.match(layers, /animated-clothing/);
   assert.doesNotMatch(source, /suitLinesRect|drawCharacter\(ctx, characterPosition, characterImage, appearanceColor, capImage, clothingImages/);

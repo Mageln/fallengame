@@ -10,6 +10,7 @@ const { WEAPONS } = await vite.ssrLoadModule('/src/game/constants.ts');
 const { SHOP_WEAPONS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
 const { heldWeaponPath, characterSpritePath } = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
 const { HeldWeapon } = await vite.ssrLoadModule('/src/components/HeldWeapon.tsx');
+const { CanvasCharacterLayers } = await vite.ssrLoadModule('/src/components/FallenCanvas/CanvasCharacterLayers.tsx');
 const { drawCharacter, getHeldWeaponPosition } = await vite.ssrLoadModule('/src/components/FallenCanvas/drawCharacter.ts');
 const { gameReducer, hydrateState } = await vite.ssrLoadModule('/src/game/reducer.ts');
 const { createInitialState } = await vite.ssrLoadModule('/src/game/initialState.ts');
@@ -51,14 +52,20 @@ test('transparent-bound positioning preserves weapon beyond the character silhou
   }
 });
 
-test('canvas draws weapon above clothing without affecting old calls or unavailable sprites', () => {
+test('Canvas keeps only the body while the full-size held weapon renders in DOM', () => {
   const draws = []; const ctx = { drawImage: (...args) => draws.push(args) };
   const character = { complete: true, naturalWidth: 402, naturalHeight: 600 };
-  const clothing = { complete: true, naturalWidth: 402, naturalHeight: 600 };
-  const weapon = { complete: true, naturalWidth: 402, naturalHeight: 600 };
-  drawCharacter(ctx, { x: 10, y: 20, width: 201, height: 300 }, character, '#fff', null, [clothing], weapon);
-  assert.equal(draws.length, 3); assert.equal(draws[0][0], character); assert.equal(draws[1][0], clothing); assert.equal(draws[2][0], weapon);
-  assert.deepEqual(draws[2], [weapon, 10, 20, 201, 300]);
+  const weapon = { src: '/characters/weapons/shop_bat.png', complete: true, naturalWidth: 402, naturalHeight: 600 };
+  drawCharacter(ctx, { x: 10, y: 20, width: 201, height: 300 }, character, '#fff');
+  assert.equal(draws.length, 1);
+  assert.equal(draws[0][0], character);
+
+  const overlay = renderToStaticMarkup(React.createElement(CanvasCharacterLayers, {
+    layerRootRef: { current: null }, frameRef: { current: null },
+    partLayers: [], cuffImages: [], clothingImages: [], heldWeaponImage: weapon, capImage: null,
+  }));
+  assert.match(overlay, /data-character-layer="weapon"/);
+  assert.match(overlay, /characters\/weapons\/shop_bat\.png/);
   assert.equal(renderToStaticMarkup(React.createElement(HeldWeapon, { weaponId: 'invalid', className: 'weapon' })), '');
   assert.match(renderToStaticMarkup(React.createElement(HeldWeapon, { weaponId: 'shop_bat', className: 'weapon' })), /characters\/weapons\/shop_bat.png/);
 });

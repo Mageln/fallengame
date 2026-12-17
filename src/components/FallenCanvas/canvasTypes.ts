@@ -85,14 +85,10 @@ export interface BossData {
   roomReward?: string; // id комнаты, которая выпадает при убийстве (напр. 'location2')
 }
 
-// Слои главного героя для сцены боя: тело, одежда, оружие и кепка.
+// Canvas art for the player contains only the base body; equipment lives in DOM.
 export interface FightPlayerArt {
   characterImage?: HTMLImageElement | null;
-  partLayers?: PartImage[];
-  cuffImages?: PartImage[];
-  clothingImages?: HTMLImageElement[];
-  heldWeaponImage?: HTMLImageElement | null;
-  capImage?: HTMLImageElement | null;
+  bodyParts?: PartImage[];
   appearanceColor?: string;
 }
 

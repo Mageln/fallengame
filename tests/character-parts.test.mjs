@@ -128,7 +128,7 @@ test('parts are drawn in the same frame as a whole sprite, so the character is n
   const sprite = image();
   const position = { x: 296, y: 374, width: 207, height: 540 };
   const calls = []; const ctx = { drawImage: (...args) => calls.push(args) };
-  drawCharacter(ctx, position, sprite, '#fff', null, [], null, [{ image: image(), part: 'torso' }]);
+  drawCharacter(ctx, position, sprite, '#fff', [{ image: image(), part: 'torso' }]);
 
   // Кадр деталей пересчитывается по тем же видимым границам, что и цельный спрайт.
   const expected = getHeldWeaponPosition(position, getVisibleBounds(sprite), 402, 600);

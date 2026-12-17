@@ -2,7 +2,7 @@ import { characterSpritePath, heldWeaponPath } from '../../game/heldWeapon';
 import { characterLayers, cuffLayers } from '../../game/characterParts';
 import type { PartImage } from './drawCharacter';
 import { clothingVisualPath, equippedClothingVisuals, hasEquippedSuit } from '../../game/clothingVisuals';
-import React, { Suspense, lazy, useState, useEffect, useCallback } from "react";
+import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo } from "react";
 import styles from "../../style/PrisonCanvas/PrisonCanvas.module.scss";
 import { PrisonCanvasProps } from "./types";
 import { useCanvas } from "./useCanvas";
@@ -135,9 +135,10 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
   const [clothingImages, setClothingImages] = useState<HTMLImageElement[]>([]);
   const [capImage, setCapImage] = useState<HTMLImageElement | null>(null);
   const [characterImage, setCharacterImage] = useState<HTMLImageElement | null>(null);
-  // Персонаж рисуется из деталей: тело + одежда, сверху оружие и кисть с оружием.
+  // Canvas получает тело; одежда и оружие отображаются отдельными DOM-слоями.
   const [partLayers, setPartLayers] = useState<PartImage[]>([]);
-  // Манжета рисуется поверх оружия: кисть в файле ствола обрезана по запястью.
+  const bodyPartLayers = useMemo(() => partLayers.filter(layer => layer.kind !== 'clothing'), [partLayers]);
+  // Манжета — DOM-слой поверх полноразмерного спрайта оружия.
   const [cuffImages, setCuffImages] = useState<PartImage[]>([]);
   const [mapImage, setMapImage] = useState<HTMLImageElement | null>(null);
   const [topBarImage, setTopBarImage] = useState<HTMLImageElement | null>(null);
@@ -429,12 +430,8 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
     state.premiumGold,
     () => setTopUpResource('premium'),
     () => setShowStore(true),
-    equippedCapImage,
     () => setShowCasino(true),
-    clothingImages,
-    equippedWeaponImage,
-    partLayers,
-    cuffImages
+    bodyPartLayers
   );
 
   return (

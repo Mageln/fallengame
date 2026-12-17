@@ -192,17 +192,12 @@ const drawFightPlayer = (
   ctx.rotate(pose.rotation);
   if (hurtActive) ctx.filter = 'brightness(1.35) saturate(1.6)';
   ctx.translate(-originX, -originY);
-  const bodyParts = art?.partLayers?.filter(layer => layer.kind !== 'clothing') ?? [];
   drawCharacter(
     ctx,
     position,
     art?.characterImage ?? null,
     art?.appearanceColor ?? '#d4a574',
-    null,
-    [],
-    null,
-    bodyParts,
-    []
+    art?.bodyParts ?? []
   );
   ctx.restore();
 

@@ -94,12 +94,8 @@ export const useCanvas = (
   premiumGold: number = 0,
   onDonationClick?: () => void,
   onGoCloth?: () => void,
-  capImage: HTMLImageElement | null = null,
   onGoKazino?: () => void,
-  clothingImages: HTMLImageElement[] = [],
-  heldWeaponImage: HTMLImageElement | null = null,
-  partLayers: PartImage[] = [],
-  cuffImages: PartImage[] = []
+  bodyParts: PartImage[] = []
 ) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const characterLayersRef = useRef<HTMLDivElement>(null);
@@ -262,9 +258,8 @@ export const useCanvas = (
     const homeVisible = !battle && !showMap && !showProfile && !showBossModal && !showRoomModal;
     const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const breath = homeVisible && !reducedMotion ? Math.sin(performance.now() / 620) : 0;
-    const bodyParts = partLayers.filter(layer => layer.kind !== 'clothing');
-    // Canvas отвечает только за базовое тело; одежда, оружие и манжета — синхронные DOM-слои.
-    drawCharacter(ctx, characterPosition, characterImage, appearanceColor, null, [], null, bodyParts, [], breath);
+    // Canvas отвечает только за базовое тело; одежда, кепка, оружие и манжета — синхронные DOM-слои.
+    drawCharacter(ctx, characterPosition, characterImage, appearanceColor, bodyParts, breath);
 
     updateParticles();
     drawParticles(ctx);
@@ -318,15 +313,7 @@ export const useCanvas = (
       bossImage,
       mapMessage,
       lockedRoomsRemain,
-      {
-        characterImage,
-        partLayers,
-        cuffImages,
-        clothingImages,
-        heldWeaponImage,
-        capImage,
-        appearanceColor,
-      }
+      { characterImage, bodyParts, appearanceColor }
     );
 
     // Обновляем один DOM-кадр после drawUI: fightAnim уже синхронизирован тем же
@@ -369,7 +356,7 @@ export const useCanvas = (
       }
     };
     needsRenderRef.current = false;
-  }, [backgroundImage, characterImage, capImage, clothingImages, heldWeaponImage, partLayers, cuffImages, icons, energy, maxEnergy, authority, spicki, bullets, gold, premiumGold, zhetons, tasks, appearanceColor, currentLocation, carLevel, level, districtName, playerName, avatarImage, showProfile, showBossModal, showMap, showRoomModal, unlockedRooms, battle, profileData, bosses, medkits, grenades, mapRaids, mapImage, topBarImage, bossImage, mapMessage, unreadNotifications, lockedRoomsRemain]);
+  }, [backgroundImage, characterImage, bodyParts, icons, energy, maxEnergy, authority, spicki, bullets, gold, premiumGold, zhetons, tasks, appearanceColor, currentLocation, carLevel, level, districtName, playerName, avatarImage, showProfile, showBossModal, showMap, showRoomModal, unlockedRooms, battle, profileData, bosses, medkits, grenades, mapRaids, mapImage, topBarImage, bossImage, mapMessage, unreadNotifications, lockedRoomsRemain]);
 
   // Всегда актуальная версия render для обработчика кликов
   renderRef.current = render;
@@ -515,9 +502,8 @@ export const useCanvas = (
     return () => cancelAnimationFrame(raf);
   }, [showMap, mapRaids]);
 
-  // A newly loaded, equipped, or removed cap must redraw even when no other
-  // canvas data has changed (the canvas otherwise stays on its previous frame).
-  useEffect(() => { needsRenderRef.current = true; }, [capImage, clothingImages, heldWeaponImage, partLayers, cuffImages]);
+  // Base-body changes redraw the canvas; equipment-only changes stay in DOM.
+  useEffect(() => { needsRenderRef.current = true; }, [bodyParts]);
 
   // Рендер когда нужно
   useEffect(() => {
