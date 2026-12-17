@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { createServer } from 'vite';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+after(() => vite.close());
+const { CanvasHud } = await vite.ssrLoadModule('/src/components/FallenCanvas/CanvasHud.tsx');
+const noop = () => {};
+const props = {
+  energy: 42, maxEnergy: 100, matches: 7, bullets: 15, supplies: 1200,
+  premiumGold: 3, tokens: 8, level: 5, playerName: 'Выживший', avatarUrl: undefined,
+  unreadNotifications: 2, icons: {}, lockedRoomsRemain: true,
+  isBattleOpen: false, showHomeNavigation: true,
+  onOpenProfile: noop, onTopUpEnergy: noop, onTopUpPremium: noop, onTopUpSupplies: noop,
+  onTopUpBullets: noop, onTopUpMatches: noop, onTopUpTokens: noop,
+  onOpenNotifications: noop, onOpenArena: noop, onOpenDistricts: noop, onOpenBosses: noop,
+  onOpenCasino: noop, onOpenStore: noop, onOpenRoom: noop, onOpenClan: noop,
+  onOpenFriends: noop, onOpenQuests: noop,
+};
+
+test('React HUD exposes accessible top-bar and navigation controls for tutorial targeting', () => {
+  const html = renderToStaticMarkup(React.createElement(CanvasHud, props));
+  for (const target of ['go_profile', 'resources', 'go_battle', 'go_district', 'go_boss', 'go_clan', 'friends', 'go_quests']) {
+    assert.ok(html.includes(`data-tutorial-target="${target}"`), target);
+  }
+  for (const label of ['Пополнить: Энергия', 'Уведомления, непрочитанных: 2', 'Профиль игрока Выживший, уровень 5']) {
+    assert.ok(html.includes(label), label);
+  }
+  assert.ok(html.includes('42/100'));
+  assert.ok(html.includes('1\u00a0200'));
+});
+
+test('battle view suppresses home HUD while non-home overlays can keep only the top bar', () => {
+  const battle = renderToStaticMarkup(React.createElement(CanvasHud, { ...props, isBattleOpen: true }));
+  assert.doesNotMatch(battle, /data-tutorial-target=/);
+
+  const overlay = renderToStaticMarkup(React.createElement(CanvasHud, { ...props, showHomeNavigation: false }));
+  assert.match(overlay, /data-tutorial-target="go_profile"/);
+  assert.match(overlay, /data-tutorial-target="resources"/);
+  assert.doesNotMatch(overlay, /data-tutorial-target="go_battle"/);
+  assert.doesNotMatch(overlay, /data-tutorial-target="go_clan"/);
+});

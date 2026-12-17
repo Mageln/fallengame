@@ -14,6 +14,9 @@ export interface UIFlags {
   showBossModal?: boolean;
   showMap?: boolean;
   showRoomModal?: boolean;
+  // These interface layers are rendered as real React/HTML controls by CanvasHud.
+  domTopBar?: boolean;
+  domHomeControls?: boolean;
   playerName?: string;
   battle?: BattleState | null;
   // Расходники игрока для кнопок боя (в BattleState их нет — это ресурсы GameState)

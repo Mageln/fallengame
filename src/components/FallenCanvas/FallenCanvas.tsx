@@ -28,6 +28,7 @@ const FriendsPanel = lazy(() => import("../../panels/Friends").then((m) => ({ de
 const NotificationsPanel = lazy(() => import("../NotificationsPanel").then((m) => ({ default: m.NotificationsPanel })));
 import { useGame } from "../../game/GameContext";
 import { GameNotification } from "../../game/types";
+import { CanvasHud } from "./CanvasHud";
 
 export const FallenCanvas: React.FC<PrisonCanvasProps & {
   carLevel?: number;
@@ -443,6 +444,40 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
         onWheel={handleWheel}
+      />
+      <CanvasHud
+        energy={energy}
+        maxEnergy={maxEnergy}
+        matches={spicki}
+        bullets={bullets}
+        supplies={gold}
+        premiumGold={state.premiumGold}
+        tokens={zhetons}
+        level={level}
+        playerName={playerName}
+        avatarUrl={avatarUrl}
+        unreadNotifications={unreadNotifications}
+        icons={icons}
+        lockedRoomsRemain={lockedRoomsRemain}
+        isBattleOpen={Boolean(state.battle)}
+        showHomeNavigation={!showMap && !state.showBossModal && !showRoomModal}
+        onOpenProfile={() => onGoProfile?.()}
+        onTopUpEnergy={() => setTopUpResource('energy')}
+        onTopUpPremium={() => setTopUpResource('premium')}
+        onTopUpSupplies={() => setTopUpResource('gold')}
+        onTopUpBullets={() => setTopUpResource('bullets')}
+        onTopUpMatches={() => setTopUpResource('matches')}
+        onTopUpTokens={() => setTopUpResource('zhetons')}
+        onOpenNotifications={() => onNotificationsClick?.()}
+        onOpenArena={() => setShowArena(true)}
+        onOpenDistricts={() => onGoDistrict?.()}
+        onOpenBosses={() => onOpenBossModal?.()}
+        onOpenCasino={() => setShowCasino(true)}
+        onOpenStore={() => setShowStore(true)}
+        onOpenRoom={() => setShowRoomModal(true)}
+        onOpenClan={() => onGoClan?.()}
+        onOpenFriends={() => setShowFriends(true)}
+        onOpenQuests={() => onGoQuests?.()}
       />
       {suitLinesRect && <img className={styles.suitLines} src={suitLinesRect.src} style={{ left: suitLinesRect.x, top: suitLinesRect.y, width: suitLinesRect.width, height: suitLinesRect.height }} alt="" aria-hidden="true" />}
       

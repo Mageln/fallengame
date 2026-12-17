@@ -283,6 +283,8 @@ export const useCanvas = (
     const flags: UIFlags = {
       showProfile, showBossModal, showMap, showRoomModal, currentLocation, unlockedRooms,
       battle, battleResources: { medkits, grenades },
+      domTopBar: true,
+      domHomeControls: true,
     };
 
     const buttons = drawUI(

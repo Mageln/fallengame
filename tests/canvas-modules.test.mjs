@@ -54,6 +54,11 @@ test('legacy district battle still renders its combat controls', () => {
   }
 });
 
+test('DOM HUD mode leaves the top bar and home navigation to React controls', () => {
+  const buttons = draw({ domTopBar: true, domHomeControls: true });
+  assert.deepEqual(buttons, []);
+});
+
 test('top bar draws the six resource images, including distinct supplies and premium', () => {
   const previous = globalThis.HTMLImageElement;
   globalThis.HTMLImageElement = class { complete = true; naturalWidth = 176; naturalHeight = 176; };

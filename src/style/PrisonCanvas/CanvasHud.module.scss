@@ -1,0 +1,478 @@
+.hud {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  color: #f4ead2;
+  font-family: Arial, sans-serif;
+}
+
+.topBar {
+  position: absolute;
+  inset: 0 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 55px;
+  padding: 4px 10px;
+  overflow: hidden;
+  border-top: 2px solid rgba(139, 69, 0, .6);
+  border-bottom: 2px solid rgba(139, 69, 0, .6);
+  background-color: rgba(50, 45, 40, .96);
+  background-image: linear-gradient(rgba(35, 32, 28, .22), rgba(35, 32, 28, .22)), url('/upperbackground.png');
+  background-size: cover;
+  background-position: center;
+  pointer-events: none;
+}
+
+.profileButton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 190px;
+  min-width: 0;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.avatarFrame {
+  display: grid;
+  place-items: center;
+  flex: 0 0 45px;
+  width: 45px;
+  height: 45px;
+  padding: 3px;
+  box-sizing: border-box;
+  background: #8b6914;
+  clip-path: polygon(50% 0%, 57% 9%, 68% 2%, 72% 14%, 85% 9%, 86% 22%, 99% 25%, 93% 38%, 100% 50%, 91% 58%, 98% 71%, 84% 74%, 86% 88%, 72% 85%, 66% 99%, 56% 90%, 45% 100%, 39% 88%, 25% 94%, 23% 80%, 9% 78%, 15% 64%, 1% 56%, 10% 46%, 2% 32%, 17% 29%, 17% 15%, 31% 19%, 39% 5%);
+  filter: drop-shadow(0 0 3px rgba(255, 215, 0, .45));
+}
+
+.avatar {
+  width: 37px;
+  height: 37px;
+  border: 2px solid #daa520;
+  border-radius: 50%;
+  background: #322319;
+  object-fit: cover;
+}
+
+.profileInfo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1;
+}
+
+.playerName {
+  overflow: hidden;
+  color: #ffd700;
+  font-size: 11px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.level {
+  color: #aaa;
+  font-size: 10px;
+}
+
+.profileMeter {
+  display: block;
+  width: min(120px, 100%);
+  height: 5px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, .55);
+}
+
+.profileMeter i {
+  display: block;
+  width: 70%;
+  height: 100%;
+  border-radius: inherit;
+  background: #ff4444;
+}
+
+.resourceArea {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1 1 auto;
+  gap: 5px;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.resourceList {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  pointer-events: auto;
+}
+
+.resourceList::-webkit-scrollbar {
+  display: none;
+}
+
+.resourcePill {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 4px 2px 6px;
+  border: 1px solid rgba(216, 208, 192, .3);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, .55);
+  box-sizing: border-box;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.resourcePill > img {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  object-fit: contain;
+}
+
+.resourcePill > span {
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.resourcePill > button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: inherit;
+  background: rgba(255, 255, 255, .12);
+  font: bold 14px/1 Arial, sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.resourcePill > button:hover,
+.resourcePill > button:focus-visible {
+  color: #111;
+  background: #ffd700;
+  outline: none;
+}
+
+.notificationsButton {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(255, 215, 0, .5);
+  border-radius: 8px;
+  color: #ffd700;
+  background: rgba(0, 0, 0, .55);
+  font-size: 15px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.notificationsButton:hover,
+.notificationsButton:focus-visible,
+.profileButton:focus-visible {
+  outline: 2px solid #ffd700;
+  outline-offset: 2px;
+}
+
+.notificationBadge {
+  position: absolute;
+  top: -6px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 15px;
+  padding: 0 3px;
+  border: 1px solid #fff;
+  border-radius: 8px;
+  color: #fff;
+  background: #e33;
+  box-sizing: border-box;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.rightPanel {
+  position: absolute;
+  top: 65px;
+  right: 20px;
+  bottom: 86px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.actionSlots {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(8px, 2.8vh, 22px);
+}
+
+.actionButton {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(54px, 12.5vh, 88px);
+  height: clamp(54px, 12.5vh, 88px);
+  padding: 8%;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  color: #f4ead2;
+  background: transparent;
+  box-sizing: border-box;
+  cursor: pointer;
+  transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease;
+  pointer-events: auto;
+}
+
+.actionButton > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .85));
+}
+
+.actionButton > span:first-child {
+  font-size: clamp(28px, 6vh, 46px);
+  line-height: 1;
+}
+
+.actionButton:hover,
+.actionButton:focus-visible {
+  transform: scale(1.12);
+  border-color: rgba(255, 215, 0, .7);
+  background: rgba(0, 0, 0, .42);
+  outline: none;
+}
+
+.lockBadge {
+  position: absolute;
+  top: 4%;
+  right: 4%;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: #a52d26;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.carouselArrow {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 30px;
+  border: 1px solid #8b6914;
+  border-radius: 6px;
+  color: #daa520;
+  background: rgba(50, 45, 40, .85);
+  font-size: 23px;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.carouselArrow:hover:not(:disabled),
+.carouselArrow:focus-visible:not(:disabled) {
+  border-color: #ffd700;
+  color: #ffd700;
+  background: rgba(139, 69, 0, .9);
+  outline: none;
+}
+
+.carouselArrow:disabled {
+  border-color: rgba(120, 120, 120, .4);
+  color: rgba(150, 150, 150, .5);
+  background: rgba(40, 40, 40, .5);
+  cursor: default;
+}
+
+.quickActions {
+  position: absolute;
+  right: 0;
+  bottom: 6px;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  gap: clamp(8px, 1.8vw, 18px);
+  width: min(390px, calc(100% - 48px));
+  margin: 0 auto;
+  pointer-events: none;
+}
+
+.quickAction {
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  max-width: 118px;
+  height: clamp(58px, 10.6vh, 74px);
+  padding: 5px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 140ms ease, background-color 140ms ease;
+  pointer-events: auto;
+}
+
+.quickAction > img {
+  width: 78%;
+  height: 82%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .85));
+}
+
+.quickAction:hover,
+.quickAction:focus-visible {
+  transform: scale(1.08);
+  border-color: rgba(255, 215, 0, .3);
+  background: rgba(0, 0, 0, .4);
+  outline: none;
+}
+
+@media (max-width: 640px) {
+  .topBar {
+    gap: 4px;
+    padding-right: 7px;
+    padding-left: 7px;
+  }
+
+  .profileButton {
+    flex-basis: 46px;
+    width: 46px;
+  }
+
+  .avatarFrame {
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
+    padding: 3px;
+  }
+
+  .avatar {
+    width: 33px;
+    height: 33px;
+  }
+
+  .profileInfo {
+    display: none;
+  }
+
+  .resourceArea {
+    gap: 4px;
+  }
+
+  .resourceList {
+    gap: 4px;
+  }
+
+  .resourcePill {
+    gap: 3px;
+    min-height: 24px;
+    padding: 2px 3px 2px 4px;
+    font-size: 10px;
+  }
+
+  .resourcePill > img {
+    width: 15px;
+    height: 15px;
+    flex-basis: 15px;
+  }
+
+  .resourcePill > button {
+    flex-basis: 17px;
+    width: 17px;
+    height: 17px;
+    font-size: 13px;
+  }
+
+  .notificationsButton {
+    flex-basis: 26px;
+    width: 26px;
+    height: 26px;
+  }
+
+  .rightPanel {
+    right: 8px;
+  }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .rightPanel {
+    top: 58px;
+    bottom: 42px;
+    gap: 4px;
+  }
+
+  .actionSlots {
+    gap: 4px;
+  }
+
+  .actionButton {
+    width: clamp(46px, 11vh, 54px);
+    height: clamp(46px, 11vh, 54px);
+  }
+
+  .carouselArrow {
+    width: 42px;
+    height: 22px;
+    font-size: 18px;
+  }
+
+  .quickActions {
+    bottom: 2px;
+  }
+
+  .quickAction {
+    height: 38px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .actionButton,
+  .quickAction {
+    transition: none;
+  }
+}

@@ -716,26 +716,28 @@ export const drawUI = (
   }
 
   // ===== Верхняя панель (рисуется ПОСЛЕДНЕЙ — видна везде, поверх оверлеев) =====
-  drawTopBar(
-    ctx,
-    width,
-    data.energy,
-    data.maxEnergy,
-    data.spicki,
-    data.bullets,
-    data.gold,
-    data.premiumGold,
-    data.zhetons,
-    data.level,
-    data.playerName || 'Игрок',
-    data.avatarImage || null,
-    icons,
-    hoveredX,
-    hoveredY,
-    buttons,
-    topBarImage,
-    data.unreadNotifications ?? 0
-  );
+  if (!flags.domTopBar) {
+    drawTopBar(
+      ctx,
+      width,
+      data.energy,
+      data.maxEnergy,
+      data.spicki,
+      data.bullets,
+      data.gold,
+      data.premiumGold,
+      data.zhetons,
+      data.level,
+      data.playerName || 'Игрок',
+      data.avatarImage || null,
+      icons,
+      hoveredX,
+      hoveredY,
+      buttons,
+      topBarImage,
+      data.unreadNotifications ?? 0
+    );
+  }
 
   // Бой с боссом — рисуется поверх всего и перехватывает все клики
   if (flags.battle) {
@@ -753,12 +755,14 @@ export const drawUI = (
     return buttons;
   }
   
-  // ===== Боковые панели =====
+  // The live game mounts these home controls as accessible React buttons.
+  // Keep Canvas rendering available for callers/tests that do not opt in.
+  if (!flags.domHomeControls) {
+    drawRightPanel(ctx, width, height, icons, hoveredX, hoveredY, buttons, carouselOffset, hoverAnim, lockedRoomsRemain);
 
-  drawRightPanel(ctx, width, height, icons, hoveredX, hoveredY, buttons, carouselOffset, hoverAnim, lockedRoomsRemain);
-  
-  // ===== Нижние кнопки =====
-  drawBottomButtons(ctx, width, height, icons, hoveredX, hoveredY, buttons, hoverAnim);
-  
+    // ===== Нижние кнопки =====
+    drawBottomButtons(ctx, width, height, icons, hoveredX, hoveredY, buttons, hoverAnim);
+  }
+
   return buttons;
 };

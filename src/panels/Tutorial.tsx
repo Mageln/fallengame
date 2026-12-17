@@ -56,9 +56,18 @@ export const Tutorial = ({ version, step, onLocate, onPractice, onSkip }: Props)
     const update = () => {
       let rect: TutorialRect | null = null;
       if (target.kind === 'canvas') {
-        const canvas = document.querySelector<TutorialCanvas>('canvas[data-tutorial-canvas]');
-        canvas?.revealTutorialButton?.(target.id);
-        if (canvas) rect = canvasTargetRect(canvas, target.id);
+        const hud = document.querySelector<HTMLElement & { revealTutorialButton?: (id: string) => void }>('[data-tutorial-hud]');
+        hud?.revealTutorialButton?.(target.id);
+        const htmlTarget = hud?.querySelector<HTMLElement>(`[data-tutorial-target="${target.id}"]`);
+        if (htmlTarget) {
+          const box = htmlTarget.getBoundingClientRect();
+          if (box.width > 0 && box.height > 0) rect = { left: box.left, top: box.top, width: box.width, height: box.height };
+        }
+        if (!rect) {
+          const canvas = document.querySelector<TutorialCanvas>('canvas[data-tutorial-canvas]');
+          canvas?.revealTutorialButton?.(target.id);
+          if (canvas) rect = canvasTargetRect(canvas, target.id);
+        }
       } else {
         const preview = target.id.startsWith('boss-skill-') || target.id === 'boss-rage' ? 'battle'
           : target.id.startsWith('boss-') ? 'boss' : undefined;
