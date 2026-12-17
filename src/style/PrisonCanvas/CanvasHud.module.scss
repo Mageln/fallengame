@@ -278,10 +278,10 @@
 
 .actionButton:hover,
 .actionButton:focus-visible {
-  transform: scale(1.12);
-  border-color: rgba(255, 215, 0, .7);
-  background: rgba(0, 0, 0, .42);
+  transform: scale(1.14);
+  background: rgba(0, 0, 0, .35);
   outline: none;
+  animation: canvasButtonShake 150ms linear infinite 260ms;
 }
 
 .lockBadge {
@@ -366,10 +366,21 @@
 
 .quickAction:hover,
 .quickAction:focus-visible {
-  transform: scale(1.08);
-  border-color: rgba(255, 215, 0, .3);
+  transform: scale(1.14);
   background: rgba(0, 0, 0, .4);
   outline: none;
+  animation: canvasButtonShake 150ms linear infinite 260ms;
+}
+
+@keyframes canvasButtonShake {
+  0%, 100% { transform: translate(0, 0) rotate(0) scale(1.14); }
+  12.5% { transform: translate(1.8px, .9px) rotate(1.8deg) scale(1.14); }
+  25% { transform: translate(2.6px, -1px) rotate(2.8deg) scale(1.14); }
+  37.5% { transform: translate(1.8px, -1.8px) rotate(2.4deg) scale(1.14); }
+  50% { transform: translate(0, -.7px) rotate(.9deg) scale(1.14); }
+  62.5% { transform: translate(-1.8px, 1.1px) rotate(-1.1deg) scale(1.14); }
+  75% { transform: translate(-2.6px, 1.8px) rotate(-2.6deg) scale(1.14); }
+  87.5% { transform: translate(-1.8px, .6px) rotate(-2.8deg) scale(1.14); }
 }
 
 @media (max-width: 640px) {
@@ -474,5 +485,12 @@
   .actionButton,
   .quickAction {
     transition: none;
+  }
+
+  .actionButton:hover,
+  .actionButton:focus-visible,
+  .quickAction:hover,
+  .quickAction:focus-visible {
+    animation: none;
   }
 }

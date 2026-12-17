@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'vite';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -41,4 +42,22 @@ test('battle view suppresses home HUD while non-home overlays can keep only the 
   assert.match(overlay, /data-tutorial-target="resources"/);
   assert.doesNotMatch(overlay, /data-tutorial-target="go_battle"/);
   assert.doesNotMatch(overlay, /data-tutorial-target="go_clan"/);
+});
+
+test('side and bottom navigation buttons keep the delayed shake without a hover ring', async () => {
+  const styles = await readFile(new URL('../src/style/PrisonCanvas/CanvasHud.module.scss', import.meta.url), 'utf8');
+  const hoverRule = (selector) => {
+    const start = styles.indexOf(selector);
+    assert.notEqual(start, -1, `missing ${selector}`);
+    const open = styles.indexOf('{', start);
+    const close = styles.indexOf('}', open);
+    return styles.slice(open + 1, close);
+  };
+
+  for (const selector of ['.actionButton:hover,', '.quickAction:hover,']) {
+    const rule = hoverRule(selector);
+    assert.match(rule, /animation: canvasButtonShake 150ms linear infinite 260ms/);
+    assert.doesNotMatch(rule, /border-color:\s*rgba/);
+  }
+  assert.match(styles, /@keyframes canvasButtonShake/);
 });
