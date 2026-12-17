@@ -168,13 +168,13 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
     return () => { image.onload = null; image.onerror = null; };
   }, [state.weapon.id]);
 
-  const partsKey = characterLayers(state.equipmentIds).map(layer => layer.src).join(',');
+  const partsKey = characterLayers(state.equipmentIds).map(layer => `${layer.kind}:${layer.itemId ?? ''}:${layer.src}`).join(',');
   useEffect(() => {
     let cancelled = false;
     const layers = characterLayers(state.equipmentIds);
     Promise.all(layers.map(layer => new Promise<PartImage | null>(resolve => {
       const image = new Image();
-      image.onload = () => resolve({ image, part: layer.part });
+      image.onload = () => resolve({ image, part: layer.part, kind: layer.kind, itemId: layer.itemId });
       image.onerror = () => resolve(null);
       image.src = layer.src;
     }))).then(loaded => {
@@ -186,13 +186,13 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
     return () => { cancelled = true; };
   }, [partsKey]);
 
-  const cuffKey = cuffLayers(state.equipmentIds).map(layer => layer.src).join(',');
+  const cuffKey = cuffLayers(state.equipmentIds).map(layer => `${layer.kind}:${layer.itemId ?? ''}:${layer.src}`).join(',');
   useEffect(() => {
     let cancelled = false;
     const layers = cuffLayers(state.equipmentIds);
     Promise.all(layers.map(layer => new Promise<PartImage | null>(resolve => {
       const image = new Image();
-      image.onload = () => resolve({ image, part: layer.part });
+      image.onload = () => resolve({ image, part: layer.part, kind: layer.kind, itemId: layer.itemId });
       image.onerror = () => resolve(null);
       image.src = layer.src;
     }))).then(loaded => {

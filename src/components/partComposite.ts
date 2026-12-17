@@ -6,6 +6,8 @@
 export interface PartImage {
   image: HTMLImageElement;
   part: string;
+  kind?: 'body' | 'clothing';
+  itemId?: string;
 }
 
 export const PART_FRAME_WIDTH = 402;
@@ -24,7 +26,7 @@ export const compositeParts = (layers: readonly PartImage[], filter?: (layer: Pa
   const selected = filter ? layers.filter(filter) : layers;
   if (!selected.length || !selected.every(layer => usable(layer.image))) return null;
 
-  const key = selected.map(layer => layer.part).join('|');
+  const key = selected.map(layer => `${layer.kind ?? 'body'}:${layer.itemId ?? ''}:${layer.part}`).join('|');
   let byKey = cache.get(layers);
   if (!byKey) { byKey = new Map(); cache.set(layers, byKey); }
   const cached = byKey.get(key);

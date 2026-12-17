@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'vite';
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
 const {
-  CHARACTER_PART_ORDER, CHARACTER_JOINTS, SUIT_PART_BANDS,
+  CHARACTER_PART_ORDER, CHARACTER_JOINTS, SUIT_PART_BANDS, CLOTHING_ART_BASE,
   bodyPartPath, bodyLayers, clothingLayers, cuffLayers, characterLayers,
 } = await vite.ssrLoadModule('/src/game/characterParts.ts');
 const { SUIT_IDS } = await vite.ssrLoadModule('/src/game/clothingVisuals.ts');
@@ -103,6 +103,24 @@ test('every item of clothing is cut by the parts of its slot', async () => {
   }
 });
 
+test('legacy gear reuses painterly equipment art and outfit layers keep a stable slot order', async () => {
+  for (const [itemId, artId] of Object.entries(CLOTHING_ART_BASE)) {
+    const legacy = clothingLayers([itemId]);
+    const reference = clothingLayers([artId]);
+    assert.deepEqual(legacy.map(layer => [layer.part, layer.src]), reference.map(layer => [layer.part, layer.src]), itemId);
+    for (const layer of legacy) await fullSize(layer.src, `${itemId}:${layer.part}`);
+  }
+
+  const ids = ['mil_assault_head', 'mil_assault_body', 'mil_scout_feet', 'mil_assault_legs'];
+  const itemOrder = clothingLayers(ids).map(layer => layer.itemId).filter((id, index, all) => all.indexOf(id) === index);
+  assert.deepEqual(itemOrder, ['mil_assault_legs', 'mil_scout_feet', 'mil_assault_body', 'mil_assault_head']);
+  const reversed = clothingLayers([...ids].reverse()).map(layer => layer.itemId).filter((id, index, all) => all.indexOf(id) === index);
+  assert.deepEqual(reversed, itemOrder, 'gear order must not depend on inventory click order');
+  assert.equal(clothingLayers(['shop_armor']).some(layer => layer.part === 'forearm_right'), true);
+  assert.equal(cuffLayers(['shop_armor'])[0]?.src, '/characters/parts/cloth_mil_assault_body_cuff.png');
+  assert.equal(clothingLayers(['shop_boots'])[0]?.src, '/characters/clothing/mil_scout_feet.png');
+});
+
 test('parts are drawn in the same frame as a whole sprite, so the character is not squeezed', async () => {
   const { drawCharacter, getHeldWeaponPosition } = await vite.ssrLoadModule('/src/components/FallenCanvas/drawCharacter.ts');
   const { getVisibleBounds } = await vite.ssrLoadModule('/src/components/FallenCanvas/iconBounds.ts');
@@ -140,12 +158,11 @@ test('body parts are composited into one layer before scaling, so joints show no
 });
 
 test('sleeve cuff covers the wrist cut of every weapon hand', async () => {
-  // Кисть в файлах оружия обрезана ровной линией; рукав должен прикрывать срез.
-  // Манжета есть там, где одежда реально закрывает правое предплечье: костюмы и
-  // армейские броники. У короткой куртки рукава на предплечье нет — манжеты тоже нет.
-  for (const ids of [[], ['shop_jacket'], ['suit_oni'], ['suit_fire'], ['mil_scout_body']]) {
+  // Кисть в файлах оружия обрезана ровной линией; полноценный рукав должен прикрывать срез.
+  // Старые куртки и броня теперь используют детализированные длинные рукава разведчика/штурмовика.
+  for (const ids of [[], ['shop_jacket'], ['shop_armor'], ['body_traveler'], ['suit_oni'], ['suit_fire'], ['mil_scout_body']]) {
     const layers = cuffLayers(ids);
-    const hasSleeve = ids.some(id => ['suit_oni', 'suit_fire', 'mil_scout_body', 'mil_assault_body'].includes(id));
+    const hasSleeve = ids.some(id => ['shop_jacket', 'shop_armor', 'body_traveler', 'suit_oni', 'suit_fire', 'mil_scout_body', 'mil_assault_body'].includes(id));
     assert.equal(layers.length, hasSleeve ? 1 : 0, JSON.stringify(ids));
     for (const layer of layers) {
       assert.equal(layer.part, 'forearm_right');

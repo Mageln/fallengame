@@ -131,6 +131,26 @@ test('premium clothing uses animated styles in overlays and glow when rendered o
   assert.equal(ctx.shadowColor, '#4cdfff');
 });
 
+test('part-based outfits preserve the clothing, weapon and cuff order and apply item glow', () => {
+  const ctxCalls = [];
+  const ctx = {
+    drawImage: (...args) => ctxCalls.push(args),
+    save: () => ctxCalls.push('save'),
+    restore: () => ctxCalls.push('restore'),
+  };
+  const image = () => ({ complete: true, naturalWidth: 402, naturalHeight: 600 });
+  const body = image(); const torso = image(); const sleeve = image(); const weapon = image(); const cuff = image();
+  drawCharacter(ctx, { x: 0, y: 0, width: 201, height: 300 }, image(), '#fff', null, [], weapon, [
+    { image: body, part: 'torso', kind: 'body' },
+    { image: torso, part: 'torso', kind: 'clothing', itemId: 'body_toxic' },
+    { image: sleeve, part: 'forearm_right', kind: 'clothing', itemId: 'body_toxic' },
+  ], [{ image: cuff, part: 'forearm_right', kind: 'clothing', itemId: 'body_toxic' }]);
+
+  assert.deepEqual(ctxCalls.filter(Array.isArray).map(call => call[0]), [body, torso, sleeve, weapon, cuff]);
+  assert.equal(ctxCalls.filter(call => call === 'save').length, 2, 'outfit and sleeve glow are saved independently');
+  assert.equal(ctx.shadowColor, '#a1ff42');
+});
+
 test('animated suit is bought with either currency and hides clothing only visually', async () => {
   const { SHOP_SUITS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
   const { hasEquippedSuit, clothingEffect } = await vite.ssrLoadModule('/src/game/clothingVisuals.ts');

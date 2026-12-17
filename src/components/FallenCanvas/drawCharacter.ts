@@ -40,6 +40,17 @@ export const getHeldWeaponPosition = (position: Position, visible: IconBounds, i
 // Границы силуэта персонажа в кадре 402×600 — используются, когда спрайт ещё не загружен.
 const PART_VISIBLE = { x: 70, y: 22, w: 222, h: 578 };
 
+const drawWithClothingEffect = (ctx: CanvasRenderingContext2D, itemId: string, draw: () => void) => {
+  const effect = clothingEffect(itemId);
+  if (!effect) { draw(); return; }
+  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const pulse = reduced ? 0.35 : (Math.sin(performance.now() / 270) + 1) / 2;
+  ctx.save();
+  ctx.shadowBlur = 5 + pulse * 16;
+  ctx.shadowColor = EFFECT_COLORS[effect];
+  draw();
+  ctx.restore();
+};
 
 export const drawCharacter = (
   ctx: CanvasRenderingContext2D,
@@ -72,20 +83,45 @@ export const drawCharacter = (
   const fullFrame = () => getHeldWeaponPosition(position, visible, 402, 600);
   if (partLayers.length && partLayers.every(layer => usable(layer.image))) {
     const frame = fullFrame();
-    // Тело и одежда склеиваются в натуральном размере и масштабируются одним слоем,
-    // иначе на стыках деталей просвечивают тонкие линии.
-    const bodyComposite = compositeParts(partLayers);
+    // Сначала базовое тело, затем отдельные комплекты одежды: так предметы
+    // сохраняют порядок слоёв, а эффекты подсвечивают только нужную вещь.
+    const isBody = (layer: PartImage) => layer.kind !== 'clothing';
+    const bodyComposite = compositeParts(partLayers, isBody);
     if (bodyComposite) {
       ctx.drawImage(bodyComposite, frame.x, frame.y, frame.width, frame.height);
     } else {
-      for (const layer of partLayers) ctx.drawImage(layer.image, frame.x, frame.y, frame.width, frame.height);
+      for (const layer of partLayers.filter(isBody)) {
+        ctx.drawImage(layer.image, frame.x, frame.y, frame.width, frame.height);
+      }
     }
+
+    const clothingIds = [...new Set(partLayers
+      .filter(layer => layer.kind === 'clothing')
+      .map(layer => layer.itemId ?? '__clothing__'))];
+    for (const itemId of clothingIds) {
+      const belongsToItem = (layer: PartImage) =>
+        layer.kind === 'clothing' && (layer.itemId ?? '__clothing__') === itemId;
+      const pieces = partLayers.filter(belongsToItem);
+      const garment = compositeParts(partLayers, belongsToItem);
+      drawWithClothingEffect(ctx, itemId === '__clothing__' ? '' : itemId, () => {
+        if (garment) {
+          ctx.drawImage(garment, frame.x, frame.y, frame.width, frame.height);
+        } else {
+          for (const layer of pieces) ctx.drawImage(layer.image, frame.x, frame.y, frame.width, frame.height);
+        }
+      });
+    }
+
     if (usable(heldWeaponImage)) {
       ctx.drawImage(heldWeaponImage, frame.x, frame.y, frame.width, frame.height);
     }
     if (cuffLayers.length) {
       const cuff = compositeParts(cuffLayers);
-      if (cuff) ctx.drawImage(cuff, frame.x, frame.y, frame.width, frame.height);
+      const cuffItemId = cuffLayers[0].itemId ?? '';
+      drawWithClothingEffect(ctx, cuffItemId, () => {
+        if (cuff) ctx.drawImage(cuff, frame.x, frame.y, frame.width, frame.height);
+        else for (const layer of cuffLayers) ctx.drawImage(layer.image, frame.x, frame.y, frame.width, frame.height);
+      });
     }
     if (usable(capImage)) {
       const capPosition = getCapPosition(position, visible, 402, 600, capImage.naturalWidth, capImage.naturalHeight);
