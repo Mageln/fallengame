@@ -8,6 +8,7 @@ import '../ClothingLayers.scss';
 interface CanvasCharacterLayersProps {
   layerRootRef: RefObject<HTMLDivElement>;
   frameRef: RefObject<HTMLDivElement>;
+  artworkRef: RefObject<HTMLDivElement>;
   partLayers: PartImage[];
   cuffImages: PartImage[];
   clothingImages: HTMLImageElement[];
@@ -63,6 +64,7 @@ const hasCompleteParts = (layers: PartImage[]): boolean =>
 export const CanvasCharacterLayers = ({
   layerRootRef,
   frameRef,
+  artworkRef,
   partLayers,
   cuffImages,
   clothingImages,
@@ -90,95 +92,97 @@ export const CanvasCharacterLayers = ({
   return (
     <div ref={layerRootRef} className={styles.characterLayers} aria-hidden="true" data-character-dom-layers="true">
       <div ref={frameRef} className={styles.characterFrame}>
-        {detailedParts ? garmentGroups.map((group, index) => (
-          <div
-            key={`parts-${group.id}`}
-            className={`${styles.characterGarment}${glowFor(group.id) ? ' animated-clothing' : ''}`}
-            style={garmentStyle(group.id, 10 + index)}
-            data-character-layer="clothing"
-            data-item-id={group.id}
-          >
-            {group.layers.map((layer, partIndex) => (
-              <img
-                key={`${layer.part}-${partIndex}`}
-                className={styles.characterLayerImage}
-                src={sourceOf(layer.image)}
-                alt=""
-                draggable={false}
-              />
-            ))}
-          </div>
-        )) : fallbackClothing.map((image, index) => {
-          const id = clothingIdOf(image);
-          return (
+        <div ref={artworkRef} className={styles.characterArtwork}>
+          {detailedParts ? garmentGroups.map((group, index) => (
             <div
-              key={`image-${id}-${index}`}
-              className={`${styles.characterGarment}${glowFor(id) ? ' animated-clothing' : ''}`}
-              style={garmentStyle(id, 10 + index)}
+              key={`parts-${group.id}`}
+              className={`${styles.characterGarment}${glowFor(group.id) ? ' animated-clothing' : ''}`}
+              style={garmentStyle(group.id, 10 + index)}
               data-character-layer="clothing"
-              data-item-id={id}
+              data-item-id={group.id}
             >
-              <img className={styles.characterLayerImage} src={sourceOf(image)} alt="" draggable={false} />
+              {group.layers.map((layer, partIndex) => (
+                <img
+                  key={`${layer.part}-${partIndex}`}
+                  className={styles.characterLayerImage}
+                  src={sourceOf(layer.image)}
+                  alt=""
+                  draggable={false}
+                />
+              ))}
             </div>
-          );
-        })}
+          )) : fallbackClothing.map((image, index) => {
+            const id = clothingIdOf(image);
+            return (
+              <div
+                key={`image-${id}-${index}`}
+                className={`${styles.characterGarment}${glowFor(id) ? ' animated-clothing' : ''}`}
+                style={garmentStyle(id, 10 + index)}
+                data-character-layer="clothing"
+                data-item-id={id}
+              >
+                <img className={styles.characterLayerImage} src={sourceOf(image)} alt="" draggable={false} />
+              </div>
+            );
+          })}
 
-        {effectImages.map((image, index) => {
-          const id = clothingIdOf(image);
-          return (
+          {effectImages.map((image, index) => {
+            const id = clothingIdOf(image);
+            return (
+              <div
+                key={`effect-${id}-${index}`}
+                className={`${styles.characterGarment}${glowFor(id) ? ' animated-clothing' : ''}`}
+                style={garmentStyle(id, 100 + index)}
+                data-character-layer="clothing"
+                data-item-id={id}
+                data-character-effect="true"
+              >
+                <img className={styles.characterLayerImage} src={sourceOf(image)} alt="" draggable={false} />
+              </div>
+            );
+          })}
+
+          {readyWeapon && (
+            <img
+              className={`${styles.characterLayerImage} ${styles.characterWeapon}`}
+              src={sourceOf(readyWeapon)}
+              alt=""
+              draggable={false}
+              data-character-layer="weapon"
+            />
+          )}
+
+          {cuffsReady && (
             <div
-              key={`effect-${id}-${index}`}
-              className={`${styles.characterGarment}${glowFor(id) ? ' animated-clothing' : ''}`}
-              style={garmentStyle(id, 100 + index)}
-              data-character-layer="clothing"
-              data-item-id={id}
-              data-character-effect="true"
+              className={`${styles.characterGarment} ${styles.characterCuff}${glowFor(cuffId) ? ' animated-clothing' : ''}`}
+              style={garmentStyle(cuffId, 1100)}
+              data-character-layer="cuff"
+              data-item-id={cuffId}
             >
-              <img className={styles.characterLayerImage} src={sourceOf(image)} alt="" draggable={false} />
+              {cuffImages.map((layer, index) => (
+                <img
+                  key={`${layer.part}-${index}`}
+                  className={styles.characterLayerImage}
+                  src={sourceOf(layer.image)}
+                  alt=""
+                  draggable={false}
+                />
+              ))}
             </div>
-          );
-        })}
+          )}
 
-        {readyWeapon && (
-          <img
-            className={`${styles.characterLayerImage} ${styles.characterWeapon}`}
-            src={sourceOf(readyWeapon)}
-            alt=""
-            draggable={false}
-            data-character-layer="weapon"
-          />
-        )}
-
-        {cuffsReady && (
-          <div
-            className={`${styles.characterGarment} ${styles.characterCuff}${glowFor(cuffId) ? ' animated-clothing' : ''}`}
-            style={garmentStyle(cuffId, 1100)}
-            data-character-layer="cuff"
-            data-item-id={cuffId}
-          >
-            {cuffImages.map((layer, index) => (
-              <img
-                key={`${layer.part}-${index}`}
-                className={styles.characterLayerImage}
-                src={sourceOf(layer.image)}
-                alt=""
-                draggable={false}
-              />
-            ))}
-          </div>
-        )}
-
-        {readyCap && capStyle && (
-          <img
-            className={`${styles.characterLayerImage} ${styles.characterCap}`}
-            style={capStyle}
-            src={sourceOf(readyCap)}
-            alt=""
-            draggable={false}
-            data-character-layer="cap"
-            data-item-id="shop_cap"
-          />
-        )}
+          {readyCap && capStyle && (
+            <img
+              className={`${styles.characterLayerImage} ${styles.characterCap}`}
+              style={capStyle}
+              src={sourceOf(readyCap)}
+              alt=""
+              draggable={false}
+              data-character-layer="cap"
+              data-item-id="shop_cap"
+            />
+          )}
+        </div>
       </div>
     </div>
   );

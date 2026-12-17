@@ -68,8 +68,16 @@
 .characterFrame {
   position: absolute;
   display: block;
+  overflow: visible;
   transform-origin: 0 0;
   will-change: transform;
+}
+
+.characterArtwork {
+  position: absolute;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
 }
 
 .characterGarment {

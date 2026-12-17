@@ -351,7 +351,7 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
   const equippedCapImage = state.equipmentIds.includes('shop_cap') && !hasEquippedSuit(state.equipmentIds) ? capImage : null;
   const equippedWeaponImage = heldWeapon?.id === state.weapon.id ? heldWeapon.image : null;
 
-  const { canvasRef, characterLayersRef, characterFrameRef, handleCanvasClick, handleMouseMove, handleMouseLeave, handleWheel } = useCanvas(
+  const { canvasRef, characterLayersRef, characterFrameRef, characterArtworkRef, handleCanvasClick, handleMouseMove, handleMouseLeave, handleWheel } = useCanvas(
     backgroundImage,
     characterImage,
     icons,
@@ -448,6 +448,7 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
       <CanvasCharacterLayers
         layerRootRef={characterLayersRef}
         frameRef={characterFrameRef}
+        artworkRef={characterArtworkRef}
         partLayers={partLayers}
         cuffImages={cuffImages}
         clothingImages={clothingImages}

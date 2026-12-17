@@ -100,6 +100,7 @@ export const useCanvas = (
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const characterLayersRef = useRef<HTMLDivElement>(null);
   const characterFrameRef = useRef<HTMLDivElement>(null);
+  const characterArtworkRef = useRef<HTMLDivElement>(null);
   const hoveredRef = useRef({ x: 0, y: 0 });
   const buttonPositionsRef = useRef<ButtonPosition[]>([]);
   const needsRenderRef = useRef(true);
@@ -320,7 +321,8 @@ export const useCanvas = (
     // рендером, поэтому одежда и оружие повторяют выпад и реакцию тела на попадание.
     const layerRoot = characterLayersRef.current;
     const layerFrame = characterFrameRef.current;
-    if (layerRoot && layerFrame) {
+    const layerArtwork = characterArtworkRef.current;
+    if (layerRoot && layerFrame && layerArtwork) {
       const layersVisible = Boolean(battle) || !(showMap || showProfile || showBossModal || showRoomModal);
       layerRoot.style.display = layersVisible ? 'block' : 'none';
       if (layersVisible) {
@@ -331,11 +333,17 @@ export const useCanvas = (
         const frame = getHeldWeaponPosition(overlayPosition, characterBounds, 402, 600);
         const originX = pose?.originX ?? characterPosition.x + characterPosition.width / 2;
         const originY = pose?.originY ?? characterPosition.y + characterPosition.height;
-        layerFrame.style.left = `${frame.x}px`;
-        layerFrame.style.top = `${frame.y}px`;
-        layerFrame.style.width = `${frame.width}px`;
-        layerFrame.style.height = `${frame.height}px`;
-        layerFrame.style.transformOrigin = `${originX - frame.x}px ${originY - frame.y}px`;
+        // The outer frame follows the visible body bounds; its artwork child
+        // extends to the full 402×600 coordinates needed by transparent layers.
+        layerFrame.style.left = `${overlayPosition.x}px`;
+        layerFrame.style.top = `${overlayPosition.y}px`;
+        layerFrame.style.width = `${overlayPosition.width}px`;
+        layerFrame.style.height = `${overlayPosition.height}px`;
+        layerArtwork.style.left = `${frame.x - overlayPosition.x}px`;
+        layerArtwork.style.top = `${frame.y - overlayPosition.y}px`;
+        layerArtwork.style.width = `${frame.width}px`;
+        layerArtwork.style.height = `${frame.height}px`;
+        layerFrame.style.transformOrigin = `${originX - overlayPosition.x}px ${originY - overlayPosition.y}px`;
         layerFrame.style.transform = pose
           ? `rotate(${pose.rotation}rad)`
           : breath
@@ -679,6 +687,7 @@ export const useCanvas = (
     canvasRef,
     characterLayersRef,
     characterFrameRef,
+    characterArtworkRef,
     handleCanvasClick,
     handleMouseMove,
     handleMouseLeave,

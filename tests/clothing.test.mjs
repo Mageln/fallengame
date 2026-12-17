@@ -139,7 +139,7 @@ test('premium clothes glow in the DOM overlay while Canvas draws only the body',
   assert.deepEqual(calls.map(call => call[0]), [body]);
 
   const layerHtml = renderToStaticMarkup(React.createElement(CanvasCharacterLayers, {
-    layerRootRef: { current: null }, frameRef: { current: null },
+    layerRootRef: { current: null }, frameRef: { current: null }, artworkRef: { current: null },
     partLayers: [
       { image: body, part: 'torso', kind: 'body' },
       { image: item, part: 'head', kind: 'clothing', itemId: 'head_volt' },
@@ -182,7 +182,7 @@ test('game DOM layers keep body off the overlay and stack clothing, weapon hand,
   const weapon = image('/characters/weapons/shop_m4a4.png');
   const cuff = image('/characters/parts/cloth_body_toxic_cuff.png');
   const html = renderToStaticMarkup(React.createElement(CanvasCharacterLayers, {
-    layerRootRef: { current: null }, frameRef: { current: null },
+    layerRootRef: { current: null }, frameRef: { current: null }, artworkRef: { current: null },
     partLayers: [
       { image: body, part: 'torso', kind: 'body' },
       { image: pants, part: 'thigh_left', kind: 'clothing', itemId: 'legs_traveler' },

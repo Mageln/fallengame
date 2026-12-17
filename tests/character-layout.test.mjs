@@ -45,7 +45,7 @@ test('the cap is a DOM layer while Canvas draws only the base body', () => {
   assert.equal(calls[0][0], character);
 
   const html = renderToStaticMarkup(React.createElement(CanvasCharacterLayers, {
-    layerRootRef: { current: null }, frameRef: { current: null },
+    layerRootRef: { current: null }, frameRef: { current: null }, artworkRef: { current: null },
     partLayers: [{ image: character, part: 'torso', kind: 'body' }],
     cuffImages: [], clothingImages: [], heldWeaponImage: null, capImage: cap,
   }));

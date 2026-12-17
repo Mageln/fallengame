@@ -36,6 +36,9 @@ test('the live canvas layers use the shared fight pose and preserve breath on th
   const fight = await (await import('node:fs/promises')).readFile('src/components/FallenCanvas/drawBossFight.ts', 'utf8');
   assert.match(source, /getFightPlayerPose\(w, h, characterImage, performance\.now\(\), fightAnim\.playerAttackAt, fightAnim\.playerHitAt\)/);
   assert.match(source, /layerFrame\.style\.transformOrigin/);
+  assert.match(source, /layerFrame\.style\.width = `\$\{overlayPosition\.width\}px`/);
+  assert.match(source, /layerArtwork\.style\.left = `\$\{frame\.x - overlayPosition\.x\}px`/);
+  assert.match(source, /layerArtwork\.style\.width = `\$\{frame\.width\}px`/);
   assert.match(source, /scale\(\$\{1 \+ breath \* 0\.004\}, \$\{1 \+ breath \* 0\.009\}\)/);
   assert.match(source, /drawCharacter\(ctx, characterPosition, characterImage, appearanceColor, bodyParts, breath\)/);
   assert.match(fight, /art\?\.bodyParts \?\? \[\]/);

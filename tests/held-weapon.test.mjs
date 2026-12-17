@@ -61,7 +61,7 @@ test('Canvas keeps only the body while the full-size held weapon renders in DOM'
   assert.equal(draws[0][0], character);
 
   const overlay = renderToStaticMarkup(React.createElement(CanvasCharacterLayers, {
-    layerRootRef: { current: null }, frameRef: { current: null },
+    layerRootRef: { current: null }, frameRef: { current: null }, artworkRef: { current: null },
     partLayers: [], cuffImages: [], clothingImages: [], heldWeaponImage: weapon, capImage: null,
   }));
   assert.match(overlay, /data-character-layer="weapon"/);
