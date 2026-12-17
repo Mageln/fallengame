@@ -180,7 +180,7 @@ export const CanvasHud = ({
               disabled={carouselOffset === 0}
               onClick={() => setCarouselOffset((offset) => Math.max(0, offset - 1))}
             >
-              <span aria-hidden="true">⌃</span>
+              <span className={styles.arrowIcon} aria-hidden="true" />
             </button>
             <div className={styles.actionSlots}>
               {visibleActions.map((action) => {
@@ -210,7 +210,7 @@ export const CanvasHud = ({
               disabled={carouselOffset >= RIGHT_PANEL_MAX_OFFSET}
               onClick={() => setCarouselOffset((offset) => Math.min(RIGHT_PANEL_MAX_OFFSET, offset + 1))}
             >
-              <span aria-hidden="true">⌄</span>
+              <span className={styles.arrowIcon} aria-hidden="true" />
             </button>
           </nav>
 

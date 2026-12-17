@@ -61,3 +61,15 @@ test('side and bottom navigation buttons keep the delayed shake without a hover 
   }
   assert.match(styles, /@keyframes canvasButtonShake/);
 });
+
+test('carousel controls retain the original bordered arrows and hover colors', async () => {
+  const styles = await readFile(new URL('../src/style/PrisonCanvas/CanvasHud.module.scss', import.meta.url), 'utf8');
+  const html = renderToStaticMarkup(React.createElement(CanvasHud, props));
+
+  assert.match(html, /aria-label="Предыдущие разделы"/);
+  assert.match(html, /aria-label="Следующие разделы"/);
+  assert.match(styles, /\.carouselArrow\s*\{[^}]*border:\s*2px solid #8b6914/s);
+  assert.match(styles, /\.arrowUp \.arrowIcon\s*\{[^}]*border-bottom:\s*13px solid currentColor/s);
+  assert.match(styles, /\.arrowDown \.arrowIcon\s*\{[^}]*border-top:\s*13px solid currentColor/s);
+  assert.match(styles, /\.carouselArrow:hover:not\(:disabled\),\s*\.carouselArrow:focus-visible:not\(:disabled\)\s*\{[^}]*border-color:\s*#ffd700/s);
+});

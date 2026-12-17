@@ -304,14 +304,27 @@
   place-items: center;
   width: 56px;
   height: 30px;
-  border: 1px solid #8b6914;
+  border: 2px solid #8b6914;
   border-radius: 6px;
   color: #daa520;
   background: rgba(50, 45, 40, .85);
-  font-size: 23px;
-  line-height: 1;
   cursor: pointer;
   pointer-events: auto;
+}
+
+.arrowIcon {
+  width: 0;
+  height: 0;
+  border-right: 8px solid transparent;
+  border-left: 8px solid transparent;
+}
+
+.arrowUp .arrowIcon {
+  border-bottom: 13px solid currentColor;
+}
+
+.arrowDown .arrowIcon {
+  border-top: 13px solid currentColor;
 }
 
 .carouselArrow:hover:not(:disabled),
