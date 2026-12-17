@@ -1,18 +1,16 @@
-"""Разбирает файлы оружия на два слоя: ствол и нарисованную кисть.
+"""Build experimental prop/hand splits from the original held-weapon art.
 
-Во всех 25 исходниках есть кисть поверх оружия. Её контур немного меняется,
-поэтому скрипт находит общую сердцевину, расширяет маску по оттенку кожи и
-восстанавливает только узкий участок пропа вдоль его оси:
+The split layers are useful for inspecting and testing grip masks, but they are
+not used for gameplay publishing: ``seat-weapons.py`` preserves each complete
+artist-authored composite in ``_source`` so the fingers stay wrapped around the
+weapon at the intended wrist position.
 
-1. находит общую часть кисти — пиксели, непрозрачные во всех изображениях;
-2. удаляет остатки исходной кисти и аккуратно продолжает ствол под ней,
-   чтобы после переноса не оставалась вторая «плавающая» рука;
-3. складывает пропы в tools/weapon-layers: `<id>.png` — ствол, `_hand.png` — исходная открытая кисть.
-   `tools/build-weapon-hands.py` использует её вместе с оригинальным кулаком,
-   чтобы собрать отдельную кисть для каждого оружия.
+This legacy analyzer:
+1. finds pixels shared by all original hands;
+2. removes the source hand and reconstructs a narrow strip of the prop under it;
+3. writes ``<id>.png`` props and ``_hand.png`` into ``tools/weapon-layers``.
 
-Достроенная часть лежит внутри силуэта кисти: в кадре её закрывает сама
-кисть, поэтому картинка совпадает с исходным файлом.
+The reconstructed layers are intentionally not re-seated into the character.
 """
 from pathlib import Path
 

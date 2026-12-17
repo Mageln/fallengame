@@ -1,7 +1,9 @@
-"""Pose and grip anchors used by the per-weapon hand build pipeline."""
+"""Legacy split-layer pose data and the manifest of supported weapon sprites.
 
-# These weapon previews use a separate unmasked prop composite so items remain
-# complete when shown without the character's forearm in the store card.
+The gameplay publisher preserves the original composite art; these poses are
+kept for optional hand-splitting experiments only.
+"""
+# Store weapons whose complete artist-authored composite gets a tight preview crop.
 SHOP_WEAPON_IDS = frozenset({
     'shop_knuckles',
     'shop_bat',
@@ -14,8 +16,7 @@ SHOP_WEAPON_IDS = frozenset({
     'shop_awp',
 })
 
-# Every weapon gets its own generated hand layer. The initial shapes are grouped
-# by grip type; moving an ID here changes only that weapon's hand pose.
+# Legacy diagnostic pose map; gameplay sprites use the source art's own hands.
 HAND_POSE_FOR_WEAPON: dict[str, str] = {
     'akm_veteran': 'fist',
     'butcher_cleaver': 'fist',
@@ -44,9 +45,11 @@ HAND_POSE_FOR_WEAPON: dict[str, str] = {
     'urban_machete': 'fist',
 }
 
-# The closed fist cut from the original character is smaller than the open grip
-# hand, so the weapon handle lands at its palm center instead of the open-hand
-# center. Coordinates are in the 402×600 sprite frame.
+# Expected source IDs keep the publishing script from silently omitting art.
+SUPPORTED_WEAPON_IDS = frozenset(HAND_POSE_FOR_WEAPON)
+
+# Diagnostic anchors for the legacy split-layer pipeline. Coordinates are in
+# the 402×600 sprite frame; they do not affect production weapon placement.
 GRIP_TARGET_FOR_POSE: dict[str, tuple[float, float]] = {
     'open': (273.0, 334.0),
     'fist': (267.0, 327.0),

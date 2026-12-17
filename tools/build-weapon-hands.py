@@ -1,10 +1,11 @@
-"""Build a separate transparent hand layer for each weapon.
+"""Build optional hand layers for diagnostics and grip experiments.
 
-The first version groups weapons into two natural grips: the original open
-shooting grip and the character's closed fist (cut from ``pers1.png``). The
-per-weapon PNGs under ``tools/weapon-layers/hands`` are independent outputs, so
-individual hand art can be overridden in ``hand-overrides/<weapon-id>.png``.
-Run this after ``build-weapon-layers.py`` and before ``seat-weapons.py``.
+The per-weapon PNGs under ``tools/weapon-layers/hands`` are independent outputs
+and may be overridden in ``hand-overrides/<weapon-id>.png``. They are not part
+of the gameplay publishing path: ``seat-weapons.py`` uses the original full
+weapon-and-hand composites so each artist-drawn grip remains intact.
+
+Run this after ``build-weapon-layers.py`` only when inspecting split layers.
 """
 from pathlib import Path
 

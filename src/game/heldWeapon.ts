@@ -10,7 +10,8 @@ const ids = [
 export const heldWeaponPath = (id: string): string | undefined =>
   ids.some(known => known === id) ? `/characters/weapons/${id}.png` : undefined;
 
-// Для известного оружия вместо исходной кисти используется кисть в слое с оружием.
+// Слой оружия — цельная авторская иллюстрация с правильным хватом.
+// Для известного оружия используем базовый спрайт без правой кисти.
 export const characterSpritePath = (weaponId: string): string =>
   heldWeaponPath(weaponId) ? '/characters/survivor-no-right-hand.png' : '/pers1.png';
 

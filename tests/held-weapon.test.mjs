@@ -14,7 +14,7 @@ const { drawCharacter, getHeldWeaponPosition } = await vite.ssrLoadModule('/src/
 const { gameReducer, hydrateState } = await vite.ssrLoadModule('/src/game/reducer.ts');
 const { createInitialState } = await vite.ssrLoadModule('/src/game/initialState.ts');
 
-test('all existing and store weapons have safe, distinct, full-size hand overlays', async () => {
+test('all existing and store weapons have safe, distinct, full-size held-weapon overlays', async () => {
   const all = [...WEAPONS, ...SHOP_WEAPONS.map(entry => entry.weapon)];
   const paths = new Set();
   for (const weapon of all) {
@@ -64,7 +64,7 @@ test('canvas draws weapon above clothing without affecting old calls or unavaila
 });
 
 
-test('equipped weapons use a replacement hand sprite and unknown weapons keep the original body', async () => {
+test('equipped weapons replace the empty-hand sprite while unknown weapons keep the original body', async () => {
   assert.equal(characterSpritePath('shop_knuckles'), '/characters/survivor-no-right-hand.png');
   for (const weapon of [...WEAPONS, ...SHOP_WEAPONS.map(entry => entry.weapon)]) assert.equal(characterSpritePath(weapon.id), '/characters/survivor-no-right-hand.png');
   assert.equal(characterSpritePath('unknown'), '/pers1.png');
