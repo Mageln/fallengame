@@ -29,6 +29,7 @@ const NotificationsPanel = lazy(() => import("../NotificationsPanel").then((m) =
 import { useGame } from "../../game/GameContext";
 import { GameNotification } from "../../game/types";
 import { CanvasHud } from "./CanvasHud";
+import { CanvasCharacterLayers } from "./CanvasCharacterLayers";
 
 export const FallenCanvas: React.FC<PrisonCanvasProps & {
   carLevel?: number;
@@ -346,8 +347,10 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
   const closeTopUp = useCallback(() => setTopUpResource(null), []);
 
   const lockedRoomsRemain = getNextLockedRoom(state.unlockedRooms) !== null;
+  const equippedCapImage = state.equipmentIds.includes('shop_cap') && !hasEquippedSuit(state.equipmentIds) ? capImage : null;
+  const equippedWeaponImage = heldWeapon?.id === state.weapon.id ? heldWeapon.image : null;
 
-  const { canvasRef, handleCanvasClick, handleMouseMove, handleMouseLeave, handleWheel, suitLinesRect } = useCanvas(
+  const { canvasRef, characterLayersRef, characterFrameRef, handleCanvasClick, handleMouseMove, handleMouseLeave, handleWheel } = useCanvas(
     backgroundImage,
     characterImage,
     icons,
@@ -426,10 +429,10 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
     state.premiumGold,
     () => setTopUpResource('premium'),
     () => setShowStore(true),
-    state.equipmentIds.includes('shop_cap') && !hasEquippedSuit(state.equipmentIds) ? capImage : null,
+    equippedCapImage,
     () => setShowCasino(true),
     clothingImages,
-    heldWeapon?.id === state.weapon.id ? heldWeapon.image : null,
+    equippedWeaponImage,
     partLayers,
     cuffImages
   );
@@ -444,6 +447,15 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
         onWheel={handleWheel}
+      />
+      <CanvasCharacterLayers
+        layerRootRef={characterLayersRef}
+        frameRef={characterFrameRef}
+        partLayers={partLayers}
+        cuffImages={cuffImages}
+        clothingImages={clothingImages}
+        heldWeaponImage={equippedWeaponImage}
+        capImage={equippedCapImage}
       />
       <CanvasHud
         energy={energy}
@@ -479,8 +491,6 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
         onOpenFriends={() => setShowFriends(true)}
         onOpenQuests={() => onGoQuests?.()}
       />
-      {suitLinesRect && <img className={styles.suitLines} src={suitLinesRect.src} style={{ left: suitLinesRect.x, top: suitLinesRect.y, width: suitLinesRect.width, height: suitLinesRect.height }} alt="" aria-hidden="true" />}
-      
       <Suspense fallback={null}>
       {/* Панель уведомлений (открывается кликом по колокольчику в верхней панели) */}
       {showNotifications && (

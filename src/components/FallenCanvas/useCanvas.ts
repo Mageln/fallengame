@@ -1,16 +1,13 @@
-import { clothingEffect } from '../../game/clothingVisuals';
 import { tutorialCarouselOffset } from './tutorialTargets';
 import type { TutorialCanvas } from './tutorialTargets';
-import { useRef, useEffect, useCallback, useState } from 'react';
+import { useRef, useEffect, useCallback } from 'react';
 import type { BattleState } from '../../game/types';
 import { GameIcons, Task } from './types';
 import { drawBackground } from './drawBackground';
-import type { Position } from './types';
-import { drawCharacter, getCharacterPosition, getHeldWeaponPosition } from './drawCharacter';
+import { drawCharacter, getCharacterPosition, getCharacterVisibleBounds, getHeldWeaponPosition } from './drawCharacter';
 import type { PartImage } from './drawCharacter';
-import { suitLinesVisible } from './suitLines';
-import { isSuitLines } from '../../game/clothingVisuals';
-import { getVisibleBounds } from './iconBounds';
+import { getFightPlayerPose } from './fightPlayerPose';
+import { fightAnim } from './fightAnimation';
 import { updateParticles, drawParticles } from './particles';
 import { drawUI, ButtonPosition, ProfileData, UIFlags, BossData, MapRaid, RIGHT_PANEL_MAX_OFFSET, HoverAnim, BOSS_VISIBLE } from './drawUI';
 
@@ -105,6 +102,8 @@ export const useCanvas = (
   cuffImages: PartImage[] = []
 ) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const characterLayersRef = useRef<HTMLDivElement>(null);
+  const characterFrameRef = useRef<HTMLDivElement>(null);
   const hoveredRef = useRef({ x: 0, y: 0 });
   const buttonPositionsRef = useRef<ButtonPosition[]>([]);
   const needsRenderRef = useRef(true);
@@ -255,28 +254,18 @@ export const useCanvas = (
     const bgState = bgRef.current;
     const bgTransition = bgState.start > 0 ? Math.min(1, (performance.now() - bgState.start) / 400) : 1;
     drawBackground(ctx, w, h, backgroundImage, bgState.prev, bgTransition);
-    const bounds = characterImage && characterImage.complete && characterImage.naturalWidth > 0 && characterImage.naturalHeight > 0
-      ? getVisibleBounds(characterImage) : null;
+    const imageReady = Boolean(characterImage && characterImage.complete && characterImage.naturalWidth > 0 && characterImage.naturalHeight > 0);
+    const bounds = imageReady ? getCharacterVisibleBounds(characterImage) : null;
+    const characterBounds = getCharacterVisibleBounds(characterImage);
     const characterPosition = getCharacterPosition(w, h, bounds ? bounds.w / bounds.h : undefined);
     // На главном экране персонаж дышит: плавно поднимается и опускается torso целиком.
     const homeVisible = !battle && !showMap && !showProfile && !showBossModal && !showRoomModal;
     const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const breath = homeVisible && !reducedMotion ? Math.sin(performance.now() / 620) : 0;
-    drawCharacter(ctx, characterPosition, characterImage, appearanceColor, capImage, clothingImages, heldWeaponImage, partLayers, cuffImages, breath);
-    // Прямоугольник полного спрайта для DOM-слоя мигающих линий костюма.
-    // Линии живут только на домашнем экране: бой (рейд, арена, миссия), карта,
-    // профиль и окно комнаты рисуются поверх персонажа — иначе трещины висели бы
-    // поверх чужого экрана в координатах комнаты.
-    // Свечение любого надетого костюма живёт в своём файле, поэтому слой выбираем по id.
-    const suitLinesId = suitLinesVisible({ battle, showMap, showProfile, showBossModal, showRoomModal })
-      ? clothingImages.map(image => image.dataset?.clothingId ?? '').find(isSuitLines) : undefined;
-    const hasSuit = Boolean(suitLinesId);
-    const rect = hasSuit && bounds && characterImage ? getHeldWeaponPosition(characterPosition, bounds, characterImage.naturalWidth, characterImage.naturalHeight) : null;
-    const rounded = rect ? { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) } : null;
-    const prev = suitRectRef.current;
-    const next = rounded ? { ...rounded, src: `/characters/clothing/${suitLinesId}.webp` } : null;
-    if (JSON.stringify(prev) !== JSON.stringify(next)) { suitRectRef.current = next; setSuitLinesRect(next); }
-    
+    const bodyParts = partLayers.filter(layer => layer.kind !== 'clothing');
+    // Canvas отвечает только за базовое тело; одежда, оружие и манжета — синхронные DOM-слои.
+    drawCharacter(ctx, characterPosition, characterImage, appearanceColor, null, [], null, bodyParts, [], breath);
+
     updateParticles();
     drawParticles(ctx);
 
@@ -340,6 +329,35 @@ export const useCanvas = (
       }
     );
 
+    // Обновляем один DOM-кадр после drawUI: fightAnim уже синхронизирован тем же
+    // рендером, поэтому одежда и оружие повторяют выпад и реакцию тела на попадание.
+    const layerRoot = characterLayersRef.current;
+    const layerFrame = characterFrameRef.current;
+    if (layerRoot && layerFrame) {
+      const layersVisible = Boolean(battle) || !(showMap || showProfile || showBossModal || showRoomModal);
+      layerRoot.style.display = layersVisible ? 'block' : 'none';
+      if (layersVisible) {
+        const pose = battle
+          ? getFightPlayerPose(w, h, characterImage, performance.now(), fightAnim.playerAttackAt, fightAnim.playerHitAt)
+          : null;
+        const overlayPosition = pose?.position ?? characterPosition;
+        const frame = getHeldWeaponPosition(overlayPosition, characterBounds, 402, 600);
+        const originX = pose?.originX ?? characterPosition.x + characterPosition.width / 2;
+        const originY = pose?.originY ?? characterPosition.y + characterPosition.height;
+        layerFrame.style.left = `${frame.x}px`;
+        layerFrame.style.top = `${frame.y}px`;
+        layerFrame.style.width = `${frame.width}px`;
+        layerFrame.style.height = `${frame.height}px`;
+        layerFrame.style.transformOrigin = `${originX - frame.x}px ${originY - frame.y}px`;
+        layerFrame.style.transform = pose
+          ? `rotate(${pose.rotation}rad)`
+          : breath
+            ? `scale(${1 + breath * 0.004}, ${1 + breath * 0.009})`
+            : 'none';
+        layerFrame.style.filter = pose?.hurtActive ? 'brightness(1.35) saturate(1.6)' : 'none';
+      }
+    }
+
     buttonPositionsRef.current = buttons;
     const guideCanvas = canvas as TutorialCanvas;
     guideCanvas.tutorialButtons = buttons;
@@ -352,10 +370,6 @@ export const useCanvas = (
     };
     needsRenderRef.current = false;
   }, [backgroundImage, characterImage, capImage, clothingImages, heldWeaponImage, partLayers, cuffImages, icons, energy, maxEnergy, authority, spicki, bullets, gold, premiumGold, zhetons, tasks, appearanceColor, currentLocation, carLevel, level, districtName, playerName, avatarImage, showProfile, showBossModal, showMap, showRoomModal, unlockedRooms, battle, profileData, bosses, medkits, grenades, mapRaids, mapImage, topBarImage, bossImage, mapMessage, unreadNotifications, lockedRoomsRemain]);
-
-  // В rect лежит и путь к файлу свечения: у каждого костюма он свой.
-  const [suitLinesRect, setSuitLinesRect] = useState<(Position & { src: string }) | null>(null);
-  const suitRectRef = useRef<(Position & { src: string }) | null>(null);
 
   // Всегда актуальная версия render для обработчика кликов
   renderRef.current = render;
@@ -452,20 +466,6 @@ export const useCanvas = (
   }, []);
 
   useEffect(() => stopAnimLoop, [stopAnimLoop]);
-
-  // Animate premium equipment even when the otherwise idle canvas is static.
-  useEffect(() => {
-    if (!clothingImages.some(image => clothingEffect(image.dataset.clothingId ?? ''))) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    let frame = 0;
-    let previous = 0;
-    const tick = (now: number) => {
-      if (!document.hidden && now - previous >= 50) { previous = now; renderRef.current(); }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [clothingImages]);
 
   // Дыхание персонажа на главном экране: канвас в покое статичен, поэтому
   // перерисовываем его циклично, пока открыт главный экран (в скрытой вкладке — пауза).
@@ -691,10 +691,11 @@ export const useCanvas = (
 
   return {
     canvasRef,
+    characterLayersRef,
+    characterFrameRef,
     handleCanvasClick,
     handleMouseMove,
     handleMouseLeave,
     handleWheel,
-    suitLinesRect,
   };
 };

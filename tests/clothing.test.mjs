@@ -11,6 +11,7 @@ const { gameReducer, hydrateState } = await vite.ssrLoadModule('/src/game/reduce
 const { createInitialState } = await vite.ssrLoadModule('/src/game/initialState.ts');
 const { equippedClothingVisuals, clothingVisualPath } = await vite.ssrLoadModule('/src/game/clothingVisuals.ts');
 const { ClothingLayers } = await vite.ssrLoadModule('/src/components/ClothingLayers.tsx');
+const { CanvasCharacterLayers } = await vite.ssrLoadModule('/src/components/FallenCanvas/CanvasCharacterLayers.tsx');
 const { LOCATIONS, ROOM_SKINS, resolveBackground } = await vite.ssrLoadModule('/src/game/constants.ts');
 const { drawCharacter } = await vite.ssrLoadModule('/src/components/FallenCanvas/drawCharacter.ts');
 const act = (s, type, args) => gameReducer(s, { type, ...args });
@@ -151,6 +152,50 @@ test('part-based outfits preserve the clothing, weapon and cuff order and apply 
   assert.equal(ctx.shadowColor, '#a1ff42');
 });
 
+test('game DOM layers keep body off the overlay and stack clothing, weapon hand, cuff, then cap', async () => {
+  const image = (src, clothingId) => ({
+    src,
+    currentSrc: src,
+    complete: true,
+    naturalWidth: 402,
+    naturalHeight: 600,
+    dataset: clothingId ? { clothingId } : {},
+  });
+  const body = image('/characters/parts/torso.png');
+  const pants = image('/characters/parts/cloth_legs_traveler_thigh_left.png');
+  const jacket = image('/characters/parts/cloth_body_toxic_torso.png');
+  const suitEffect = image('/characters/clothing/suit_fire_lines.webp', 'suit_fire_lines');
+  const cap = image('/characters/survivor-cap-v2.png');
+  const weapon = image('/characters/weapons/shop_m4a4.png');
+  const cuff = image('/characters/parts/cloth_body_toxic_cuff.png');
+  const html = renderToStaticMarkup(React.createElement(CanvasCharacterLayers, {
+    layerRootRef: { current: null }, frameRef: { current: null },
+    partLayers: [
+      { image: body, part: 'torso', kind: 'body' },
+      { image: pants, part: 'thigh_left', kind: 'clothing', itemId: 'legs_traveler' },
+      { image: jacket, part: 'torso', kind: 'clothing', itemId: 'body_toxic' },
+    ],
+    cuffImages: [{ image: cuff, part: 'cuff', kind: 'clothing', itemId: 'body_toxic' }],
+    clothingImages: [suitEffect],
+    heldWeaponImage: weapon,
+    capImage: cap,
+  }));
+  const order = [...html.matchAll(/data-character-layer="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(order, ['clothing', 'clothing', 'clothing', 'weapon', 'cuff', 'cap']);
+  assert.ok(!html.includes('/characters/parts/torso.png'), 'the base body remains on canvas');
+  assert.ok(html.includes('/characters/parts/cloth_legs_traveler_thigh_left.png'));
+  assert.ok(html.includes('/characters/parts/cloth_body_toxic_torso.png'));
+  assert.ok(html.includes('/characters/clothing/suit_fire_lines.webp'));
+  assert.match(html, /--clothing-glow:#a1ff42/);
+  assert.match(html, /--clothing-glow:#ff6423/);
+  assert.ok(html.indexOf('data-character-layer="weapon"') < html.indexOf('data-character-layer="cuff"'));
+  assert.ok(html.indexOf('data-character-layer="cuff"') < html.indexOf('data-character-layer="cap"'));
+  const layerStyles = await readFile('src/style/PrisonCanvas/PrisonCanvas.module.scss', 'utf8');
+  assert.match(layerStyles, /\.characterWeapon \{ z-index: 1000; \}/);
+  assert.match(layerStyles, /\.characterCuff \{ z-index: 1100; \}/);
+  assert.match(layerStyles, /\.characterCap \{ z-index: 1200; \}/);
+});
+
 test('animated suit is bought with either currency and hides clothing only visually', async () => {
   const { SHOP_SUITS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
   const { hasEquippedSuit, clothingEffect } = await vite.ssrLoadModule('/src/game/clothingVisuals.ts');
@@ -199,17 +244,16 @@ test('canvas draws the static suit before the weapon and leaves blinking lines t
   assert.equal(calls[1].length, 5);
 });
 
-test('suit lines layer stays on the home screen and hides on battle, map, profile and room windows', async () => {
-  const { suitLinesVisible } = await vite.ssrLoadModule('/src/components/FallenCanvas/suitLines.ts');
-  assert.equal(suitLinesVisible({}), true);
-  assert.equal(suitLinesVisible({ battle: { source: 'raid' } }), false);
-  assert.equal(suitLinesVisible({ battle: null, showMap: false }), true);
-  for (const key of ['showMap', 'showProfile', 'showBossModal', 'showRoomModal']) {
-    assert.equal(suitLinesVisible({ [key]: true }), false, key);
-  }
+test('suit effects and the rest of the outfit use the shared DOM frame in combat', async () => {
   const source = await readFile('src/components/FallenCanvas/useCanvas.ts', 'utf8');
-  assert.match(source, /suitLinesVisible\(\{ battle, showMap, showProfile, showBossModal, showRoomModal \}\)/);
-  assert.doesNotMatch(source, /const homeSceneVisible/);
+  const fight = await readFile('src/components/FallenCanvas/drawBossFight.ts', 'utf8');
+  const layers = await readFile('src/components/FallenCanvas/CanvasCharacterLayers.tsx', 'utf8');
+  assert.match(source, /getFightPlayerPose\(w, h, characterImage, performance\.now\(\), fightAnim\.playerAttackAt, fightAnim\.playerHitAt\)/);
+  assert.match(source, /layerFrame\.style\.transformOrigin/);
+  assert.match(fight, /const bodyParts = art\?\.partLayers\?\.filter\(layer => layer\.kind !== 'clothing'\)/);
+  assert.match(layers, /effectImages = clothingImages\.filter\(image => isSuitLines/);
+  assert.match(layers, /animated-clothing/);
+  assert.doesNotMatch(source, /suitLinesRect|drawCharacter\(ctx, characterPosition, characterImage, appearanceColor, capImage, clothingImages/);
 });
 
 test('skill cards ship painted icons, preload them and show them in the profile', async () => {

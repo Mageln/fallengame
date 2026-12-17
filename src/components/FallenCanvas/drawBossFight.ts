@@ -2,8 +2,9 @@ import { isEnraged } from '../../game/enemyArt';
 import type { BossFight, ButtonPosition, FightPlayerArt } from './canvasTypes';
 import { fitFont, getInitials, getRoomName } from './bossCanvasUtils';
 import { drawCharacter } from './drawCharacter';
-import { getVisibleBounds } from './iconBounds';
+import { getFightPlayerPose } from './fightPlayerPose';
 import { ENEMY_STRIKE_MS, PLAYER_STRIKE_MS } from './fightAnimation';
+export { getFightPlayerBounds } from './fightPlayerPose';
 
 const drawFightSprite = (
   ctx: CanvasRenderingContext2D,
@@ -148,30 +149,7 @@ export const getEnemySpriteBounds = (width: number, height: number, imageWidth: 
   return { x: (width - w) / 2, y: top + (availableHeight - h) / 2, width: w, height: h };
 };
 
-// Герой стоит в левом нижнем углу сцены, перед боссом: так его рывок
-// к цели читается на любом размере экрана.
-export const getFightPlayerBounds = (width: number, height: number, aspect = 402 / 600) => {
-  const s = Math.max(0.8, Math.min(1.3, Math.min(width, height) / 700));
-  const pad = Math.round(16 * s);
-  const bottom = Math.max(0, height - pad - (3 * 44 + 2 * 10 + 20 + 24) * s);
-  const ratio = Number.isFinite(aspect) && aspect > 0 ? aspect : 402 / 600;
-  const h = Math.max(0, Math.min(height * 0.44, bottom * 0.62, (width * 0.5) / ratio));
-  const w = h * ratio;
-  return { x: Math.max(4 * s, width * 0.04), y: bottom - h, width: w, height: h };
-};
-
 // Траектория удара: короткий замах назад и резкий выпад вперёд.
-const strikeLunge = (progress: number): number => {
-  if (progress <= 0 || progress >= 1) return 0;
-  if (progress < 0.24) return -0.28 * (progress / 0.24);
-  if (progress < 0.56) {
-    const k = (progress - 0.24) / 0.32;
-    return -0.28 + 1.28 * (1 - Math.pow(1 - k, 2));
-  }
-  const k = (progress - 0.56) / 0.44;
-  return 1 - k * k;
-};
-
 const animationProgress = (start: number, duration: number, now: number): number => {
   if (!start || now < start) return -1;
   return Math.min(1, (now - start) / duration);
@@ -187,57 +165,44 @@ const drawFightPlayer = (
   hitAt: number
 ) => {
   const s = Math.max(0.8, Math.min(1.3, Math.min(width, height) / 700));
-  const image = art?.characterImage ?? null;
-  const visible = image && image.complete && image.naturalWidth > 0 ? getVisibleBounds(image) : null;
-  const bounds = getFightPlayerBounds(width, height, visible ? visible.w / visible.h : undefined);
-
-  // Замах игрока: выпад вправо, к центру экрана, где стоит враг.
-  const strike = animationProgress(attackAt, PLAYER_STRIKE_MS, now);
-  const lunge = strike >= 0 && strike <= 1 ? strikeLunge(strike) : 0;
-  const dx = lunge * Math.min(width * 0.3, 150);
-  const dy = -Math.max(0, lunge) * 10 * s;
-
-  // Враг достал героя: короткая тряска и красная подсветка.
-  const hurt = animationProgress(hitAt, 360, now);
-  const hurtShake = hurt >= 0 && hurt < 1 ? Math.sin(hurt * Math.PI * 5) * (1 - hurt) * 11 * s : 0;
-  const baseX = bounds.x + bounds.width / 2 + dx + hurtShake;
-  const groundY = bounds.y + bounds.height;
-  const baseY = groundY + dy;
+  const pose = getFightPlayerPose(width, height, art?.characterImage, now, attackAt, hitAt);
+  const { bounds, position, originX, originY, groundY, dx, hurt, hurtActive } = pose;
 
   // Тень под ногами держит фигуру на «полу» сцены.
   ctx.save();
   ctx.globalAlpha = 0.42;
   ctx.fillStyle = '#000000';
   ctx.beginPath();
-  ctx.ellipse(baseX, groundY, bounds.width * 0.4, Math.max(6 * s, bounds.height * 0.035), 0, 0, Math.PI * 2);
+  ctx.ellipse(originX, groundY, bounds.width * 0.4, Math.max(6 * s, bounds.height * 0.035), 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  if (hurt >= 0 && hurt < 1) {
-    const glow = ctx.createRadialGradient(baseX, bounds.y + bounds.height * 0.45, 0, baseX, bounds.y + bounds.height * 0.45, bounds.width * 0.6);
+  if (hurtActive) {
+    const glow = ctx.createRadialGradient(originX, bounds.y + bounds.height * 0.45, 0, originX, bounds.y + bounds.height * 0.45, bounds.width * 0.6);
     glow.addColorStop(0, `rgba(255, 70, 50, ${0.42 * (1 - hurt)})`);
     glow.addColorStop(1, 'rgba(255, 70, 50, 0)');
     ctx.save();
     ctx.fillStyle = glow;
-    ctx.fillRect(baseX - bounds.width * 0.75, bounds.y, bounds.width * 1.5, bounds.height);
+    ctx.fillRect(originX - bounds.width * 0.75, bounds.y, bounds.width * 1.5, bounds.height);
     ctx.restore();
   }
 
   ctx.save();
-  ctx.translate(baseX, baseY);
-  ctx.rotate(lunge * 0.07);
-  if (hurt >= 0 && hurt < 1) ctx.filter = 'brightness(1.35) saturate(1.6)';
-  ctx.translate(-baseX, -baseY);
+  ctx.translate(originX, originY);
+  ctx.rotate(pose.rotation);
+  if (hurtActive) ctx.filter = 'brightness(1.35) saturate(1.6)';
+  ctx.translate(-originX, -originY);
+  const bodyParts = art?.partLayers?.filter(layer => layer.kind !== 'clothing') ?? [];
   drawCharacter(
     ctx,
-    { x: bounds.x + dx + hurtShake, y: bounds.y + dy, width: bounds.width, height: bounds.height },
+    position,
     art?.characterImage ?? null,
     art?.appearanceColor ?? '#d4a574',
-    art?.capImage ?? null,
-    art?.clothingImages ?? [],
-    art?.heldWeaponImage ?? null,
-    art?.partLayers ?? [],
-    art?.cuffImages ?? []
+    null,
+    [],
+    null,
+    bodyParts,
+    []
   );
   ctx.restore();
 

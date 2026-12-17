@@ -38,7 +38,13 @@ export const getHeldWeaponPosition = (position: Position, visible: IconBounds, i
 // Слои рисуются по порядку, поэтому рукав и перчатка ложатся поверх руки,
 // а кисть с оружием — поверх оружия.
 // Границы силуэта персонажа в кадре 402×600 — используются, когда спрайт ещё не загружен.
-const PART_VISIBLE = { x: 70, y: 22, w: 222, h: 578 };
+export const FALLBACK_CHARACTER_BOUNDS = { x: 70, y: 22, w: 222, h: 578 };
+
+const isUsableImage = (image: HTMLImageElement | null | undefined): image is HTMLImageElement =>
+  Boolean(image && image.complete && image.naturalWidth > 0 && image.naturalHeight > 0);
+
+export const getCharacterVisibleBounds = (image: HTMLImageElement | null | undefined): IconBounds =>
+  isUsableImage(image) ? getVisibleBounds(image) : FALLBACK_CHARACTER_BOUNDS;
 
 const drawWithClothingEffect = (ctx: CanvasRenderingContext2D, itemId: string, draw: () => void) => {
   const effect = clothingEffect(itemId);
@@ -79,7 +85,7 @@ export const drawCharacter = (
   // Детали и оружие лежат в полном кадре 402×600, а position описывает только
   // видимый силуэт персонажа. Пересчитываем прямоугольник как для обычного спрайта,
   // иначе фигура втискивается в узкие границы силуэта и выглядит сжатой.
-  const visible = usable(characterImage) ? getVisibleBounds(characterImage) : PART_VISIBLE;
+  const visible = getCharacterVisibleBounds(characterImage);
   const fullFrame = () => getHeldWeaponPosition(position, visible, 402, 600);
   if (partLayers.length && partLayers.every(layer => usable(layer.image))) {
     const frame = fullFrame();

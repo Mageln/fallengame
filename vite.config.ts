@@ -44,6 +44,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     server: {
+      allowedHosts: ['.e2b.app'],
       headers: { 'Cache-Control': 'no-store' },
       ...(proxy ? { proxy } : {}),
     },
