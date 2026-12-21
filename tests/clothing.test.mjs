@@ -218,9 +218,9 @@ test('game DOM layers stack clothing, clean weapon, shared hand, cuff, then cap'
   assert.ok(html.indexOf('data-character-layer="weapon"') < html.indexOf('data-character-layer="weapon-hand"'));
   assert.ok(html.indexOf('data-character-layer="weapon-hand"') < html.indexOf('data-character-layer="cuff"'));
   assert.ok(html.indexOf('data-character-layer="cuff"') < html.indexOf('data-character-layer="cap"'));
-  assert.match(html, /left:36\.069/);
-  assert.match(html, /top:3\.833/);
-  assert.match(html, /width:18\.407/);
+  assert.match(html, /left:35\.323/);
+  assert.match(html, /top:2\.833/);
+  assert.match(html, /width:19\.900/);
   const layerStyles = await readFile('src/style/PrisonCanvas/PrisonCanvas.module.scss', 'utf8');
   assert.match(layerStyles, /\.characterWeapon \{ z-index: 1000; \}/);
   assert.match(layerStyles, /\.characterWeaponHand \{ z-index: 1050; \}/);

@@ -7,7 +7,7 @@ import { SUIT_IDS } from './clothingVisuals';
 
 export const CHARACTER_FRAME_WIDTH = 402;
 export const CHARACTER_FRAME_HEIGHT = 600;
-export const SHOP_CAP_OVERLAY_BOUNDS = { x: 145, y: 23, width: 74 } as const;
+export const SHOP_CAP_OVERLAY_BOUNDS = { x: 142, y: 17, width: 80 } as const;
 
 export type CharacterPart =
   | 'torso'

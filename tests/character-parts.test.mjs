@@ -233,9 +233,9 @@ test('headgear is a standalone transparent overlay aligned to the original head'
   }));
   assert.match(capMarkup, /data-item-id="shop_cap"/);
   assert.match(capMarkup, /src="\/characters\/survivor-cap-v2\.png"/);
-  assert.match(capMarkup, /left:36\.069/);
-  assert.match(capMarkup, /top:3\.833/);
-  assert.match(capMarkup, /width:18\.407/);
+  assert.match(capMarkup, /left:35\.323/);
+  assert.match(capMarkup, /top:2\.833/);
+  assert.match(capMarkup, /width:19\.900/);
 });
 
 test('legacy gear reuses painterly equipment art and outfit layers keep a stable slot order', async () => {
