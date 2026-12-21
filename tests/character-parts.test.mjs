@@ -7,6 +7,7 @@ const {
   CHARACTER_PART_ORDER, CHARACTER_JOINTS, SUIT_PART_BANDS, CLOTHING_ART_BASE,
   bodyPartPath, bodyLayers, clothingLayers, cuffLayers, characterLayers,
 } = await vite.ssrLoadModule('/src/game/characterParts.ts');
+const { heldWeaponHandPath } = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
 const { SUIT_IDS } = await vite.ssrLoadModule('/src/game/clothingVisuals.ts');
 const { SHOP_CLOTHING, SHOP_SUITS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
 const { WEAPONS } = await vite.ssrLoadModule('/src/game/constants.ts');
@@ -29,7 +30,7 @@ const fullSize = async (path, label) => {
 test('character model is split into separate body parts drawn in a fixed order', async () => {
   assert.equal(CHARACTER_PART_ORDER.length, 13);
   assert.equal(new Set(CHARACTER_PART_ORDER).size, CHARACTER_PART_ORDER.length);
-  // Правой кисти среди деталей тела нет: она нарисована в файле оружия.
+  // Правая кисть не входит в тело: для оружия она выводится отдельным общим слоем.
   assert.ok(!CHARACTER_PART_ORDER.includes('hand_right'));
   for (const part of CHARACTER_PART_ORDER) {
     await fullSize(bodyPartPath(part), part);
@@ -38,6 +39,11 @@ test('character model is split into separate body parts drawn in a fixed order',
   assert.equal(bodyLayers()[0].part, 'torso');
   assert.equal(bodyLayers().at(-1).part, 'head');
   assert.deepEqual(characterLayers([]), bodyLayers());
+
+  // The shared right hand is a separate mirrored overlay, not a body-part layer.
+  assert.equal(heldWeaponHandPath('shop_m4a4'), '/characters/parts/hand_right.png');
+  await fullSize(heldWeaponHandPath('shop_m4a4'), 'shared right hand');
+  assert.equal(heldWeaponHandPath('unknown'), undefined);
 });
 
 test('joints stay inside the 402×600 frame', () => {
@@ -47,16 +53,15 @@ test('joints stay inside the 402×600 frame', () => {
   }
 });
 
-test('weapon sprite already contains the hand, so it fits the arm without a separate hand layer', async () => {
+test('every weapon uses a clean prop layer and the same separate right hand', async () => {
   const all = [...WEAPONS, ...SHOP_WEAPONS.map(entry => entry.weapon)];
   assert.equal(all.length, 25);
   const { heldWeaponPath } = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
   for (const weapon of all) {
     const path = heldWeaponPath(weapon.id);
     assert.ok(path, weapon.id);
-    // Оружие лежит в полном кадре вместе с кистью — отдельного слоя кисти нет.
-    await fullSize(path, weapon.id);
-    // Отдельные файлы кисти не должны появляться снова: они давали шов на рукаве.
+    await fullSize(path, `${weapon.id} prop`);
+    assert.equal(heldWeaponHandPath(weapon.id), '/characters/parts/hand_right.png', weapon.id);
     await assert.rejects(readFile(`public/characters/parts/weapon_${weapon.id}_hand_right.png`), undefined, weapon.id);
   }
 });
@@ -157,8 +162,8 @@ test('body parts are composited into one layer before scaling, so joints show no
   assert.equal(PART_FRAME_HEIGHT, 600);
 });
 
-test('sleeve cuff covers the wrist cut of every weapon hand', async () => {
-  // Кисть в файлах оружия обрезана ровной линией; полноценный рукав должен прикрывать срез.
+test('sleeve cuff overlays the shared right hand at the wrist', async () => {
+  // Манжета закрывает стык рукава с отдельной общей кистью.
   // Старые куртки и броня теперь используют детализированные длинные рукава разведчика/штурмовика.
   for (const ids of [[], ['shop_jacket'], ['shop_armor'], ['body_traveler'], ['suit_oni'], ['suit_fire'], ['mil_scout_body']]) {
     const layers = cuffLayers(ids);
@@ -170,7 +175,6 @@ test('sleeve cuff covers the wrist cut of every weapon hand', async () => {
       await fullSize(layer.src, 'манжета');
     }
   }
-  // Манжета рисуется поверх оружия, поэтому без рукава её нет — армейская футболка
-  // с коротким рукавом оставляет кисть открытой, это нормально.
+  // Манжета рисуется поверх оружия и кисти; без длинного рукава она не нужна.
   assert.equal(cuffLayers(['shop_pants']).length, 0);
 });

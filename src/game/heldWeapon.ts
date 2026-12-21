@@ -10,12 +10,15 @@ const ids = [
 export const heldWeaponPath = (id: string): string | undefined =>
   ids.some(known => known === id) ? `/characters/weapons/${id}.png` : undefined;
 
-// Слой оружия — цельная авторская иллюстрация с правильным хватом.
-// Для известного оружия используем базовый спрайт без правой кисти.
+// One mirrored copy of the left fist sits above every prop-only weapon layer.
+export const heldWeaponHandPath = (id: string): string | undefined =>
+  heldWeaponPath(id) ? '/characters/parts/hand_right.png' : undefined;
+
+// Known weapons use the empty-right-hand body; the separate hand is rendered
+// over the clean weapon sprite. Unknown saved weapons keep the original portrait.
 export const characterSpritePath = (weaponId: string): string =>
   heldWeaponPath(weaponId) ? '/characters/survivor-no-right-hand.png' : '/pers1.png';
 
-// Превью для карточки магазина: тот же файл, обрезанный по содержимому —
-// в кадре остаются нарисованная кисть и ствол, видно посадку в руке.
+// Tight, hand-free preview crop used by the weapon store.
 export const heldWeaponPreviewPath = (id: string): string | undefined =>
   heldWeaponPath(id) ? `/characters/weapons/hand/${id}.png` : undefined;

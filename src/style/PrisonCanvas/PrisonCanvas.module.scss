@@ -99,6 +99,7 @@
   pointer-events: none;
 }
 
-.characterCap { z-index: 1200; }
 .characterWeapon { z-index: 1000; }
+.characterWeaponHand { z-index: 1050; }
 .characterCuff { z-index: 1100; }
+.characterCap { z-index: 1200; }

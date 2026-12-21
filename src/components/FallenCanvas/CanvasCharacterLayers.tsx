@@ -13,6 +13,7 @@ interface CanvasCharacterLayersProps {
   cuffImages: PartImage[];
   clothingImages: HTMLImageElement[];
   heldWeaponImage: HTMLImageElement | null;
+  heldWeaponHandImage: HTMLImageElement | null;
   capImage: HTMLImageElement | null;
 }
 
@@ -57,10 +58,10 @@ const hasCompleteParts = (layers: PartImage[]): boolean =>
   layers.length > 0 && layers.every(layer => usableImage(layer.image));
 
 /**
- * Clothing, the full-size held-weapon sprite (including its hand), and the cuff
+ * Clothing, the full-size hand-free weapon sprite, its shared hand, and the cuff
  * are real DOM images. Their 402×600 artwork is a sibling of the compact body
  * frame so its overflow cannot inflate the characterFrame's inspector bounds.
- * Both nodes are positioned and animated from the same canvas body geometry.
+ * All layers are positioned and animated from the same canvas body geometry.
  */
 export const CanvasCharacterLayers = ({
   layerRootRef,
@@ -70,6 +71,7 @@ export const CanvasCharacterLayers = ({
   cuffImages,
   clothingImages,
   heldWeaponImage,
+  heldWeaponHandImage,
   capImage,
 }: CanvasCharacterLayersProps) => {
   const detailedParts = hasCompleteParts(partLayers);
@@ -80,6 +82,7 @@ export const CanvasCharacterLayers = ({
     : clothingImages.filter(image => !isSuitLines(clothingIdOf(image)) && usableImage(image));
   const readyCap = usableImage(capImage) ? capImage : null;
   const readyWeapon = usableImage(heldWeaponImage) ? heldWeaponImage : null;
+  const readyWeaponHand = readyWeapon && usableImage(heldWeaponHandImage) ? heldWeaponHandImage : null;
   const cuffsReady = cuffImages.length > 0 && cuffImages.every(layer => usableImage(layer.image));
   const cuffId = cuffImages[0]?.itemId ?? '';
   const capStyle: CSSProperties | undefined = readyCap ? {
@@ -150,6 +153,16 @@ export const CanvasCharacterLayers = ({
             alt=""
             draggable={false}
             data-character-layer="weapon"
+          />
+        )}
+
+        {readyWeaponHand && (
+          <img
+            className={`${styles.characterLayerImage} ${styles.characterWeaponHand}`}
+            src={sourceOf(readyWeaponHand)}
+            alt=""
+            draggable={false}
+            data-character-layer="weapon-hand"
           />
         )}
 

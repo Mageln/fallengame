@@ -34,8 +34,8 @@ export const getCharacterVisibleBounds = (image: HTMLImageElement | null | undef
   isUsableImage(image) ? getVisibleBounds(image) : FALLBACK_CHARACTER_BOUNDS;
 
 /**
- * Canvas draws only the character's base body. Clothing, effects, cap, held
- * weapon (including its hand), and cuff are rendered by CanvasCharacterLayers.
+ * Canvas draws only the character's base body. Clothing, effects, cap, clean
+ * weapon prop, shared hand, and cuff are rendered by CanvasCharacterLayers.
  */
 export const drawCharacter = (
   ctx: CanvasRenderingContext2D,

@@ -4,8 +4,8 @@ import { compositeParts } from './partComposite';
 import type { PartImage } from './partComposite';
 import './ClothingLayers.scss';
 
-// Портрет собирается из деталей: сначала тело, затем одежда поверх,
-// последней — кисть, которая держит оружие (её рисует HeldWeapon поверх оружия).
+// Портрет собирается из деталей: сначала тело, затем одежда поверх.
+// HeldWeapon рисует отдельно чистый проп и общую для всех стволов правую кисть.
 // Детали склеиваются в одно полотно в натуральном размере кадра: если показывать
 // каждую картинку отдельным слоем, на стыках просвечивают тонкие линии.
 const loadImage = (src: string): Promise<PartImage | null> => new Promise(resolve => {
@@ -38,8 +38,7 @@ export const CharacterParts = ({ equipmentIds, className }: { equipmentIds: read
   return url ? <img className={`partLayer ${className}`} src={url} alt="" aria-hidden="true" /> : null;
 };
 
-// Манжета поверх оружия: кисть в файле ствола обрезана ровно по запястью,
-// поэтому рукав прикрывает этот срез и рука выглядит цельной.
+// Манжета рисуется поверх чистого оружия и общей кисти, чтобы закрыть стык рукава.
 export const CuffLayer = ({ equipmentIds, className }: { equipmentIds: readonly string[]; className: string }) => {
   const sources = cuffLayers(equipmentIds).map(layer => layer.src);
   const url = useComposite(sources);

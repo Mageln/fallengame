@@ -1,16 +1,13 @@
-"""Build experimental prop/hand splits from the original held-weapon art.
+"""Build hand-free weapon layers from the original weapon-and-hand artwork.
 
-The split layers are useful for inspecting and testing grip masks, but they are
-not used for gameplay publishing: ``seat-weapons.py`` preserves each complete
-artist-authored composite in ``_source`` so the fingers stay wrapped around the
-weapon at the intended wrist position.
+The input PNGs in ``_source`` are the artist-authored full-frame composites.
+This analyzer removes the embedded hand and bridges the weapon along its axis;
+``seat-weapons.py`` publishes the resulting prop-only PNGs to ``public``. The
+character's single right-hand layer is generated separately from its left hand
+by ``split-character-parts.py`` and rendered above these weapon layers.
 
-This legacy analyzer:
-1. finds pixels shared by all original hands;
-2. removes the source hand and reconstructs a narrow strip of the prop under it;
-3. writes ``<id>.png`` props and ``_hand.png`` into ``tools/weapon-layers``.
-
-The reconstructed layers are intentionally not re-seated into the character.
+It also writes ``_hand.png`` as a diagnostic intersection of the source hands;
+that file is not used by the gameplay renderer.
 """
 from pathlib import Path
 

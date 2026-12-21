@@ -21,8 +21,8 @@ export type CharacterPart =
   | 'forearm_right'
   | 'head';
 
-// Правая кисть не деталь тела: она нарисована в файле оружия вместе с хватом,
-// поэтому оружие кладётся на персонажа цельным слоем.
+// Правая кисть — отдельная зеркальная копия левой. Она не входит в композит
+// тела: CanvasCharacterLayers рисует её поверх чистого оружия.
 export const CHARACTER_PART_ORDER: readonly CharacterPart[] = [
   'torso',
   'thigh_left',
@@ -139,9 +139,8 @@ export const clothingLayers = (equipmentIds: readonly string[]): CharacterLayer[
   return layers;
 };
 
-// Манжета: нижняя часть рукава поверх запястья. Кисть в файле оружия обрезана
-// ровной линией и торчит над рукавом, поэтому рукав ложится поверх оружия —
-// так рука выглядит цельной на любом стволе.
+// Манжета: нижняя часть рукава поверх запястья и отдельной кисти. Она
+// перекрывает стык рукава с рукой, а оружие остаётся самостоятельным слоем.
 export const cuffLayers = (equipmentIds: readonly string[]): CharacterLayer[] => {
   const suit = SUIT_IDS.find(id => equipmentIds.includes(id));
   const layers: CharacterLayer[] = [];

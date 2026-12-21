@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-"""Детали персонажа, костюмов, одежды и кисти под каждое оружие.
+"""Split the character, outfits and clothing into full-frame PNG layers.
 
-Как режется:
-- тело делится по суставам; у руки с оружием три части — плечо, предплечье и кисть,
-  поэтому при смене оружия меняется только кисть;
-- одежда и костюмы получают те же имена деталей, что и тело, поэтому рукав, перчатка
-  и наплечник меняются вместе с рукой;
-- все файлы в координатах кадра 402×600, сборка деталей совпадает с исходниками.
+Body and clothing pieces keep the original 402×600 frame. The separate right
+hand is a horizontal mirror of the left fist, aligned to the right forearm;
+it is rendered above the hand-free weapon layer. Clothing and suits use the
+same part names as the body so sleeves follow the arms.
 
-Запуск из корня репозитория: python3 tools/split-character-parts.py
-Нужны Pillow с numpy; для SVG-одежды — node с @resvg/resvg-js.
+Run from the repository root: python3 tools/split-character-parts.py
+Requires Pillow and numpy; SVG clothing also uses node with @resvg/resvg-js.
 """
 import json
 import os
@@ -22,13 +20,11 @@ from PIL import Image, ImageFilter
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'public/characters/parts'
 BODY = ROOT / 'public/characters/survivor-no-right-hand.png'
-BODY_FULL = ROOT / 'public/pers1.png'
 CLOTHING = ROOT / 'public/characters/clothing'
-WEAPONS = ROOT / 'public/characters/weapons'
 RASTER = Path('/tmp/rast')
 
-# Порядок отрисовки снизу вверх. Кисть правой руки сюда не входит: она приходит
-# из файла оружия и рисуется поверх рукава.
+# Порядок деталей тела снизу вверх. Правая кисть лежит отдельным DOM-слоем
+# над чистым оружием и не входит в композит тела.
 PART_ORDER = [
     'torso',
     'thigh_left', 'thigh_right', 'shin_left', 'shin_right', 'foot_left', 'foot_right',
@@ -39,7 +35,7 @@ PART_ORDER = [
 ALL_PARTS = PART_ORDER
 SUIT_BANDS = {'torso': (0, 345), 'legs': (345, 566), 'feet': (566, 600)}
 
-# Вертикальные границы деталей руки с оружием.
+# Вертикальные границы деталей правой руки.
 ARM_BANDS = {'upper_arm_right': (126, 268), 'forearm_right': (258, 366)}
 
 
@@ -148,52 +144,28 @@ def part_masks(alpha, bounds=None, cuts=None):
     return masks
 
 
-def hand_mask(pixels):
-    """Кисть в файле оружия: кожа плюс тёмный контур вокруг неё, без ствола и мусора."""
-    from collections import deque
-
-    h, w = pixels.shape[:2]
-    box = np.zeros((h, w), bool)
-    box[288:396, 244:302] = True
-    seed = skin_mask(pixels) & box
-    # Замыкаем контур: тени между пальцами темнее кожи и не проходят по цвету,
-    # поэтому дырки внутри силуэта закрываем морфологией.
-    closed = np.array(Image.fromarray((seed * 255).astype('uint8'))
-                      .filter(ImageFilter.MaxFilter(9))
-                      .filter(ImageFilter.MinFilter(7))) > 127
-    closed &= box & (pixels[..., 3] > 60)
-
-    # Убираем мелкие островки — это брызги краски над кистью.
-    seen = np.zeros((h, w), bool)
-    for y in range(288, 396):
-        for x in range(244, 302):
-            if not closed[y, x] or seen[y, x]:
-                continue
-            queue, cells = deque([(y, x)]), []
-            seen[y, x] = True
-            while queue:
-                cy, cx = queue.popleft()
-                cells.append((cy, cx))
-                for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    ny, nx = cy + dy, cx + dx
-                    if 0 <= ny < h and 0 <= nx < w and closed[ny, nx] and not seen[ny, nx]:
-                        seen[ny, nx] = True
-                        queue.append((ny, nx))
-            if len(cells) < 120:
-                for cy, cx in cells:
-                    closed[cy, cx] = False
-    return closed
-
-
-def skin_mask(pixels, amin=60):
-    r, g, b, al = (pixels[..., i].astype(int) for i in range(4))
-    return (al > amin) & (r > 105) & (r - g > 16) & (g - b > 5) & (r - b > 32)
-
-
 def save(pixels, mask, name):
     layer = pixels.copy()
     layer[~mask] = [0, 0, 0, 0]
     Image.fromarray(layer, 'RGBA').save(OUT / f'{name}.png')
+
+
+def make_right_hand(left_hand, right_forearm):
+    """Mirror the left fist and attach it to the end of the right forearm."""
+    hand_bounds = left_hand.getchannel('A').getbbox()
+    forearm_bounds = right_forearm.getchannel('A').getbbox()
+    if hand_bounds is None or forearm_bounds is None:
+        raise SystemExit('cannot align the shared hand: missing hand or right forearm')
+
+    hand = left_hand.crop(hand_bounds).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    right_hand = Image.new('RGBA', left_hand.size, (0, 0, 0, 0))
+    # The forearm's bottom/right edge is the wrist. Overlap by one row to avoid
+    # a transparent seam; retaining the crop's original size keeps both fists alike.
+    right_hand.alpha_composite(
+        hand,
+        (forearm_bounds[2] - hand.width, forearm_bounds[3] - 1),
+    )
+    return right_hand
 
 
 def raster_svg_clothing():
@@ -216,9 +188,8 @@ for (const f of {json.dumps(files)}) {{
 SLOT_PARTS = {
     'all': tuple(ALL_PARTS),
     'head': ('head',),
-    # Куртка закрывает и плечи, и кисти: руки у персонажа открыты.
-    # Куртка закрывает и плечи, и предплечья: рукав нужен, чтобы прикрыть
-    # запястье кисти, нарисованной в файле оружия.
+    # Куртка закрывает плечи и предплечья; отдельная кисть остаётся поверх пропа.
+    # Длинный рукав прикрывает стык у запястья.
     'body': ('torso', 'upper_arm_left', 'forearm_left',
              'upper_arm_right', 'forearm_right'),
     'legs': ('torso', 'thigh_left', 'thigh_right', 'shin_left', 'shin_right'),
@@ -242,10 +213,10 @@ def garment_slot(item):
 
 
 def cuff_mask(pixels, forearm):
-    """Манжета — это сам рукав правой руки (та же деталь), а не всё, что попало в зону.
+    """Манжета — нижняя часть правого рукава, а не всё, что попало в зону.
 
-    Кисть в файле оружия обрезана ровной линией по запястью и торчит над рукавом.
-    Если положить рукав поверх оружия, срез скрывается и рука выглядит цельной.
+    Рукав кладётся поверх стыка с отдельной зеркальной кистью, а само оружие
+    остаётся чистым пропом под этими слоями.
     """
     return forearm & (pixels[..., 3] > 0)
 
@@ -265,8 +236,8 @@ def split_garment(pixels, item, bounds, cuts):
         image[~mask] = [0, 0, 0, 0]
         Image.fromarray(image, 'RGBA').save(OUT / file_name)
         pieces[name] = f'/characters/parts/{file_name}'
-    # Манжета рукава для правой руки: кладётся поверх оружия, чтобы прикрыть
-    # ровный срез кисти в файле ствола.
+    # Манжета рукава правой руки кладётся поверх оружия и кисти, чтобы закрыть
+    # стык рукава с отдельной рукой.
     if slot in ('body', 'all'):
         cuff = cuff_mask(pixels, masks['forearm_right'])
         if cuff.any():
@@ -291,9 +262,11 @@ def main():
     for name in PART_ORDER:
         save(pixels, masks[name], name)
 
-    # Правая кисть отдельной деталью не режется: она нарисована прямо в файле
-    # оружия вместе с хватом. Вырезанная кисть давала видимый стык с рукавом и
-    # «приклеенный» вид, поэтому оружие кладётся на персонажа цельным слоем.
+    # Правая кисть повторяет левую: зеркалим исходный арт и привязываем его к
+    # концу предплечья, чтобы все виды оружия использовали одинаковую руку.
+    left_hand = Image.open(OUT / 'hand_left.png').convert('RGBA')
+    right_forearm = Image.open(OUT / 'forearm_right.png').convert('RGBA')
+    make_right_hand(left_hand, right_forearm).save(OUT / 'hand_right.png')
 
     # Костюмы: цельный арт режется теми же деталями, что и тело.
     suits = {}
@@ -330,12 +303,13 @@ def main():
         'source': '/characters/survivor-no-right-hand.png',
         'width': body.size[0],
         'height': body.size[1],
-        'note': ('Детали в координатах кадра 402×600. У руки с оружием три части: плечо, '
-                 'предплечье и кисть; кисть своя у каждого оружия. Одежда и костюмы носят '
-                 'те же имена деталей, поэтому меняются вместе с рукой.'),
+        'note': ('Детали лежат в координатах кадра 402×600. Правая кисть — зеркальная копия '
+                 'левой и рисуется поверх чистого слоя оружия. Одежда и костюмы используют те же '
+                 'имена деталей, поэтому рукава двигаются вместе с руками.'),
         'order': PART_ORDER,
         'parts': ALL_PARTS,
-        'weapon_layer': 'Кисть с оружием — в самом файле оружия (/characters/weapons/<id>.png).',
+        'held_weapon_hand': '/characters/parts/hand_right.png',
+        'weapon_layer': 'Оружие лежит отдельным слоем без нарисованной кисти.',
         'suit_bands': {name: list(band) for name, band in SUIT_BANDS.items()},
         'joints': {
             'neck': [181, 112], 'shoulder_left': [186, 175], 'elbow_left': [184, 252], 'wrist_left': [180, 302],

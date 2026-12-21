@@ -1,4 +1,4 @@
-import { characterSpritePath, heldWeaponPath } from '../../game/heldWeapon';
+import { characterSpritePath, heldWeaponHandPath, heldWeaponPath } from '../../game/heldWeapon';
 import { characterLayers, cuffLayers } from '../../game/characterParts';
 import type { PartImage } from './drawCharacter';
 import { clothingVisualPath, equippedClothingVisuals, hasEquippedSuit } from '../../game/clothingVisuals';
@@ -131,7 +131,7 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
 }) => {
   const { dispatch, state } = useGame();
   const [backgroundImage, setBackgroundImage] = useState<HTMLImageElement | null>(null);
-  const [heldWeapon, setHeldWeapon] = useState<{ id: string; image: HTMLImageElement } | null>(null);
+  const [heldWeapon, setHeldWeapon] = useState<{ id: string; image: HTMLImageElement; handImage: HTMLImageElement } | null>(null);
   const [clothingImages, setClothingImages] = useState<HTMLImageElement[]>([]);
   const [capImage, setCapImage] = useState<HTMLImageElement | null>(null);
   const [characterImage, setCharacterImage] = useState<HTMLImageElement | null>(null);
@@ -160,14 +160,33 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
   }, []);
 
   useEffect(() => {
-    const path = heldWeaponPath(state.weapon.id);
-    if (!path) { setHeldWeapon(null); return; }
-    const image = new Image();
     const id = state.weapon.id;
-    image.onload = () => setHeldWeapon({ id, image });
-    image.onerror = () => setHeldWeapon(null);
+    const path = heldWeaponPath(id);
+    const handPath = heldWeaponHandPath(id);
+    if (!path || !handPath) { setHeldWeapon(null); return; }
+
+    const image = new Image();
+    const handImage = new Image();
+    let weaponReady = false;
+    let handReady = false;
+    let cancelled = false;
+    const publishLayers = () => {
+      if (!cancelled && weaponReady && handReady) setHeldWeapon({ id, image, handImage });
+    };
+    image.onload = () => { weaponReady = true; publishLayers(); };
+    handImage.onload = () => { handReady = true; publishLayers(); };
+    const onError = () => { if (!cancelled) setHeldWeapon(null); };
+    image.onerror = onError;
+    handImage.onerror = onError;
     image.src = path;
-    return () => { image.onload = null; image.onerror = null; };
+    handImage.src = handPath;
+    return () => {
+      cancelled = true;
+      image.onload = null;
+      image.onerror = null;
+      handImage.onload = null;
+      handImage.onerror = null;
+    };
   }, [state.weapon.id]);
 
   const partsKey = characterLayers(state.equipmentIds).map(layer => `${layer.kind}:${layer.itemId ?? ''}:${layer.src}`).join(',');
@@ -350,6 +369,7 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
   const lockedRoomsRemain = getNextLockedRoom(state.unlockedRooms) !== null;
   const equippedCapImage = state.equipmentIds.includes('shop_cap') && !hasEquippedSuit(state.equipmentIds) ? capImage : null;
   const equippedWeaponImage = heldWeapon?.id === state.weapon.id ? heldWeapon.image : null;
+  const equippedWeaponHandImage = heldWeapon?.id === state.weapon.id ? heldWeapon.handImage : null;
 
   const { canvasRef, characterLayersRef, characterFrameRef, characterArtworkRef, handleCanvasClick, handleMouseMove, handleMouseLeave, handleWheel } = useCanvas(
     backgroundImage,
@@ -453,6 +473,7 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
         cuffImages={cuffImages}
         clothingImages={clothingImages}
         heldWeaponImage={equippedWeaponImage}
+        heldWeaponHandImage={equippedWeaponHandImage}
         capImage={equippedCapImage}
       />
       <CanvasHud

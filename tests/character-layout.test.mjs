@@ -47,7 +47,7 @@ test('the cap is a DOM layer while Canvas draws only the base body', () => {
   const html = renderToStaticMarkup(React.createElement(CanvasCharacterLayers, {
     layerRootRef: { current: null }, frameRef: { current: null }, artworkRef: { current: null },
     partLayers: [{ image: character, part: 'torso', kind: 'body' }],
-    cuffImages: [], clothingImages: [], heldWeaponImage: null, capImage: cap,
+    cuffImages: [], clothingImages: [], heldWeaponImage: null, heldWeaponHandImage: null, capImage: cap,
   }));
   const capTag = html.match(/<img[^>]*data-character-layer="cap"[^>]*>/)?.[0];
   assert.ok(capTag, 'the cap renders in the DOM overlay');

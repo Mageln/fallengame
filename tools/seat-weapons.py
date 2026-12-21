@@ -1,15 +1,13 @@
-"""Publish the artist-authored weapon-and-hand composites without re-seating them.
+"""Publish prop-only weapon sprites and tight, hand-free store previews.
 
-The source PNGs in ``tools/weapon-layers/_source`` are already drawn in the
-character's 402×600 frame. Each contains its own hand wrapping the correct part
-of the weapon. Moving only the weapon and replacing that hand with the idle
-closed fist makes the hand look detached, so gameplay sprites preserve the
-original composite and coordinates exactly.
-
-The nine store thumbnails are tight crops of the same complete artwork.
+The source art in ``tools/weapon-layers/_source`` keeps the original authored
+weapon-and-hand composites for provenance. ``build-weapon-layers.py`` removes
+the embedded hands and writes the full-frame prop layers beside this script.
+This publisher copies those props to ``public`` and crops store previews from
+the same clean layers. The character's unified right hand is a separate DOM
+layer generated from the left-hand art.
 """
 from pathlib import Path
-from shutil import copyfile
 
 from PIL import Image
 
@@ -17,6 +15,7 @@ from weapon_hand_poses import SHOP_WEAPON_IDS, SUPPORTED_WEAPON_IDS
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'tools/weapon-layers/_source'
+LAYERS = ROOT / 'tools/weapon-layers'
 WEAPONS = ROOT / 'public/characters/weapons'
 PREVIEWS = WEAPONS / 'hand'
 FRAME = (402, 600)
@@ -24,7 +23,7 @@ PREVIEW_PAD = 4
 
 
 def crop_preview(image: Image.Image) -> Image.Image:
-    """Crop the whole held-weapon artwork with a small transparent margin."""
+    """Crop only the visible prop, leaving a small transparent margin."""
     alpha = image.getchannel('A').point(lambda value: 255 if value > 8 else 0)
     bounds = alpha.getbbox()
     if bounds is None:
@@ -42,37 +41,47 @@ def crop_preview(image: Image.Image) -> Image.Image:
 def main() -> None:
     expected_ids = set(SUPPORTED_WEAPON_IDS)
     source_files = {path.stem: path for path in SOURCE.glob('*.png')}
-    missing = sorted(expected_ids - source_files.keys())
-    unexpected = sorted(source_files.keys() - expected_ids)
-    if missing or unexpected:
-        details = []
-        if missing:
-            details.append(f'нет исходного оружия: {", ".join(missing)}')
-        if unexpected:
-            details.append(f'неизвестные спрайты: {", ".join(unexpected)}')
+    layer_files = {
+        path.stem: path for path in LAYERS.glob('*.png')
+        if not path.name.startswith('_')
+    }
+    missing_sources = sorted(expected_ids - source_files.keys())
+    unexpected_sources = sorted(source_files.keys() - expected_ids)
+    missing_layers = sorted(expected_ids - layer_files.keys())
+    unexpected_layers = sorted(layer_files.keys() - expected_ids)
+    details = []
+    if missing_sources:
+        details.append(f'нет исходного оружия: {", ".join(missing_sources)}')
+    if unexpected_sources:
+        details.append(f'неизвестные исходники: {", ".join(unexpected_sources)}')
+    if missing_layers:
+        details.append(f'нет слоя оружия без кисти: {", ".join(missing_layers)}')
+    if unexpected_layers:
+        details.append(f'неизвестные слои: {", ".join(unexpected_layers)}')
+    if details:
         raise SystemExit('; '.join(details))
 
     WEAPONS.mkdir(parents=True, exist_ok=True)
     PREVIEWS.mkdir(parents=True, exist_ok=True)
     for weapon_id in sorted(expected_ids):
-        source_path = source_files[weapon_id]
-        with Image.open(source_path) as image:
-            original = image.convert('RGBA')
-        if original.size != FRAME:
+        layer_path = layer_files[weapon_id]
+        with Image.open(layer_path) as image:
+            prop = image.convert('RGBA')
+        if prop.size != FRAME:
             raise SystemExit(
-                f'{source_path} must be 402×600, got {original.size}'
+                f'{layer_path} must be 402×600, got {prop.size}'
             )
+        if prop.getchannel('A').getbbox() is None:
+            raise SystemExit(f'{layer_path} contains no visible weapon')
 
-        # Keep the original PNG byte-for-byte: its hand, grip, and weapon are
-        # one coherent illustration already aligned to the character's wrist.
-        copyfile(source_path, WEAPONS / f'{weapon_id}.png')
+        prop.save(WEAPONS / f'{weapon_id}.png')
         if weapon_id in SHOP_WEAPON_IDS:
-            crop_preview(original).save(PREVIEWS / f'{weapon_id}.png')
+            crop_preview(prop).save(PREVIEWS / f'{weapon_id}.png')
 
     print(
-        f'готово: {len(expected_ids)} авторских спрайтов с цельным хватом → '
+        f'готово: {len(expected_ids)} спрайтов оружия без кисти → '
         f'{WEAPONS.relative_to(ROOT)}; '
-        f'{len(SHOP_WEAPON_IDS)} превью магазина → '
+        f'{len(SHOP_WEAPON_IDS)} превью без кисти → '
         f'{PREVIEWS.relative_to(ROOT)}'
     )
 

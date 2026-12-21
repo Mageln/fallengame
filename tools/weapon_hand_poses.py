@@ -1,9 +1,9 @@
-"""Legacy split-layer pose data and the manifest of supported weapon sprites.
+"""Diagnostic grip-pose data and the manifest of supported weapon sprites.
 
-The gameplay publisher preserves the original composite art; these poses are
-kept for optional hand-splitting experiments only.
+Gameplay uses prop-only layers and the shared hand from the left-hand art.
+These legacy poses remain only for optional hand-splitting experiments.
 """
-# Store weapons whose complete artist-authored composite gets a tight preview crop.
+# Store weapons that get a tight preview crop from the clean prop-only layer.
 SHOP_WEAPON_IDS = frozenset({
     'shop_knuckles',
     'shop_bat',
@@ -16,7 +16,7 @@ SHOP_WEAPON_IDS = frozenset({
     'shop_awp',
 })
 
-# Legacy diagnostic pose map; gameplay sprites use the source art's own hands.
+# Legacy grip-pose map for diagnostics only; gameplay uses the shared character hand.
 HAND_POSE_FOR_WEAPON: dict[str, str] = {
     'akm_veteran': 'fist',
     'butcher_cleaver': 'fist',

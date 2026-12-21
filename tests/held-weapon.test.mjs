@@ -8,14 +8,14 @@ const vite = await createServer({ server: { middlewareMode: true, hmr: false }, 
 after(() => vite.close());
 const { WEAPONS } = await vite.ssrLoadModule('/src/game/constants.ts');
 const { SHOP_WEAPONS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
-const { heldWeaponPath, characterSpritePath } = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
+const { heldWeaponHandPath, heldWeaponPath, characterSpritePath } = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
 const { HeldWeapon } = await vite.ssrLoadModule('/src/components/HeldWeapon.tsx');
 const { CanvasCharacterLayers } = await vite.ssrLoadModule('/src/components/FallenCanvas/CanvasCharacterLayers.tsx');
 const { drawCharacter, getHeldWeaponPosition } = await vite.ssrLoadModule('/src/components/FallenCanvas/drawCharacter.ts');
 const { gameReducer, hydrateState } = await vite.ssrLoadModule('/src/game/reducer.ts');
 const { createInitialState } = await vite.ssrLoadModule('/src/game/initialState.ts');
 
-test('all existing and store weapons have safe, distinct, full-size held-weapon overlays', async () => {
+test('all weapons have safe full-frame props and share one right-hand overlay', async () => {
   const all = [...WEAPONS, ...SHOP_WEAPONS.map(entry => entry.weapon)];
   const paths = new Set();
   for (const weapon of all) {
@@ -23,9 +23,14 @@ test('all existing and store weapons have safe, distinct, full-size held-weapon 
     const png = await readFile(`public${path}`);
     assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
     assert.equal(png.readUInt32BE(16), 402); assert.equal(png.readUInt32BE(20), 600);
+    assert.equal(heldWeaponHandPath(weapon.id), '/characters/parts/hand_right.png');
   }
+  const hand = await readFile('public/characters/parts/hand_right.png');
+  assert.deepEqual([...hand.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(hand.readUInt32BE(16), 402); assert.equal(hand.readUInt32BE(20), 600);
   assert.equal(paths.size, all.length);
   assert.equal(heldWeaponPath('__proto__'), undefined); assert.equal(heldWeaponPath('../weapon'), undefined);
+  assert.equal(heldWeaponHandPath('__proto__'), undefined); assert.equal(heldWeaponHandPath('../weapon'), undefined);
 });
 
 test('switching equipped weapon and reloading changes the overlay without mutating economy', () => {
@@ -52,26 +57,33 @@ test('transparent-bound positioning preserves weapon beyond the character silhou
   }
 });
 
-test('Canvas keeps only the body while the full-size held weapon renders in DOM', () => {
+test('Canvas keeps only the body while the hand-free prop and shared hand render in DOM', () => {
   const draws = []; const ctx = { drawImage: (...args) => draws.push(args) };
   const character = { complete: true, naturalWidth: 402, naturalHeight: 600 };
   const weapon = { src: '/characters/weapons/shop_bat.png', complete: true, naturalWidth: 402, naturalHeight: 600 };
+  const hand = { src: '/characters/parts/hand_right.png', complete: true, naturalWidth: 402, naturalHeight: 600 };
   drawCharacter(ctx, { x: 10, y: 20, width: 201, height: 300 }, character, '#fff');
   assert.equal(draws.length, 1);
   assert.equal(draws[0][0], character);
 
   const overlay = renderToStaticMarkup(React.createElement(CanvasCharacterLayers, {
     layerRootRef: { current: null }, frameRef: { current: null }, artworkRef: { current: null },
-    partLayers: [], cuffImages: [], clothingImages: [], heldWeaponImage: weapon, capImage: null,
+    partLayers: [], cuffImages: [], clothingImages: [], heldWeaponImage: weapon, heldWeaponHandImage: hand, capImage: null,
   }));
   assert.match(overlay, /data-character-layer="weapon"/);
+  assert.match(overlay, /data-character-layer="weapon-hand"/);
+  assert.ok(overlay.indexOf('data-character-layer="weapon"') < overlay.indexOf('data-character-layer="weapon-hand"'));
   assert.match(overlay, /characters\/weapons\/shop_bat\.png/);
+  assert.match(overlay, /characters\/parts\/hand_right\.png/);
   assert.equal(renderToStaticMarkup(React.createElement(HeldWeapon, { weaponId: 'invalid', className: 'weapon' })), '');
-  assert.match(renderToStaticMarkup(React.createElement(HeldWeapon, { weaponId: 'shop_bat', className: 'weapon' })), /characters\/weapons\/shop_bat.png/);
+  const composed = renderToStaticMarkup(React.createElement(HeldWeapon, { weaponId: 'shop_bat', className: 'weapon' }));
+  assert.match(composed, /characters\/weapons\/shop_bat.png/);
+  assert.match(composed, /characters\/parts\/hand_right.png/);
+  assert.ok(composed.indexOf('data-character-layer="weapon"') < composed.indexOf('data-character-layer="weapon-hand"'));
 });
 
 
-test('equipped weapons replace the empty-hand sprite while unknown weapons keep the original body', async () => {
+test('equipped weapons use the handless body plus one shared hand; unknown weapons keep the original body', async () => {
   assert.equal(characterSpritePath('shop_knuckles'), '/characters/survivor-no-right-hand.png');
   for (const weapon of [...WEAPONS, ...SHOP_WEAPONS.map(entry => entry.weapon)]) assert.equal(characterSpritePath(weapon.id), '/characters/survivor-no-right-hand.png');
   assert.equal(characterSpritePath('unknown'), '/pers1.png');

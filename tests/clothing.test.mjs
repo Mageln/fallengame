@@ -165,7 +165,7 @@ test('base-body canvas renderer never draws equipped clothing or cuffs', () => {
   assert.deepEqual(ctxCalls.map(call => call[0]), [body]);
 });
 
-test('game DOM layers keep body off the overlay and stack clothing, weapon hand, cuff, then cap', async () => {
+test('game DOM layers stack clothing, clean weapon, shared hand, cuff, then cap', async () => {
   const image = (src, clothingId) => ({
     src,
     currentSrc: src,
@@ -180,6 +180,7 @@ test('game DOM layers keep body off the overlay and stack clothing, weapon hand,
   const suitEffect = image('/characters/clothing/suit_fire_lines.webp', 'suit_fire_lines');
   const cap = image('/characters/survivor-cap-v2.png');
   const weapon = image('/characters/weapons/shop_m4a4.png');
+  const weaponHand = image('/characters/parts/hand_right.png');
   const cuff = image('/characters/parts/cloth_body_toxic_cuff.png');
   const html = renderToStaticMarkup(React.createElement(CanvasCharacterLayers, {
     layerRootRef: { current: null }, frameRef: { current: null }, artworkRef: { current: null },
@@ -191,20 +192,24 @@ test('game DOM layers keep body off the overlay and stack clothing, weapon hand,
     cuffImages: [{ image: cuff, part: 'cuff', kind: 'clothing', itemId: 'body_toxic' }],
     clothingImages: [suitEffect],
     heldWeaponImage: weapon,
+    heldWeaponHandImage: weaponHand,
     capImage: cap,
   }));
   const order = [...html.matchAll(/data-character-layer="([^"]+)"/g)].map(match => match[1]);
-  assert.deepEqual(order, ['clothing', 'clothing', 'clothing', 'weapon', 'cuff', 'cap']);
+  assert.deepEqual(order, ['clothing', 'clothing', 'clothing', 'weapon', 'weapon-hand', 'cuff', 'cap']);
   assert.ok(!html.includes('/characters/parts/torso.png'), 'the base body remains on canvas');
   assert.ok(html.includes('/characters/parts/cloth_legs_traveler_thigh_left.png'));
   assert.ok(html.includes('/characters/parts/cloth_body_toxic_torso.png'));
   assert.ok(html.includes('/characters/clothing/suit_fire_lines.webp'));
   assert.match(html, /--clothing-glow:#a1ff42/);
   assert.match(html, /--clothing-glow:#ff6423/);
-  assert.ok(html.indexOf('data-character-layer="weapon"') < html.indexOf('data-character-layer="cuff"'));
+  assert.ok(html.includes('/characters/parts/hand_right.png'));
+  assert.ok(html.indexOf('data-character-layer="weapon"') < html.indexOf('data-character-layer="weapon-hand"'));
+  assert.ok(html.indexOf('data-character-layer="weapon-hand"') < html.indexOf('data-character-layer="cuff"'));
   assert.ok(html.indexOf('data-character-layer="cuff"') < html.indexOf('data-character-layer="cap"'));
   const layerStyles = await readFile('src/style/PrisonCanvas/PrisonCanvas.module.scss', 'utf8');
   assert.match(layerStyles, /\.characterWeapon \{ z-index: 1000; \}/);
+  assert.match(layerStyles, /\.characterWeaponHand \{ z-index: 1050; \}/);
   assert.match(layerStyles, /\.characterCuff \{ z-index: 1100; \}/);
   assert.match(layerStyles, /\.characterCap \{ z-index: 1200; \}/);
 });

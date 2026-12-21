@@ -10,7 +10,7 @@ after(() => vite.close());
 const { SHOP_WEAPONS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
 const { WEAPONS } = await vite.ssrLoadModule('/src/game/constants.ts');
 const { weaponImage } = await vite.ssrLoadModule('/src/game/weaponImages.ts');
-const { heldWeaponPreviewPath } = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
+const { heldWeaponHandPath, heldWeaponPreviewPath } = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
 const { WeaponImage } = await vite.ssrLoadModule('/src/components/WeaponImage.tsx');
 const { StoreModal } = await vite.ssrLoadModule('/src/panels/Store.tsx');
 const { GameContext } = await vite.ssrLoadModule('/src/game/GameContext.tsx');
@@ -26,16 +26,19 @@ test('every shop and existing weapon has an available allowlisted image', async 
   assert.equal(weaponImage('../../something'), undefined);
 });
 
-test('gameplay keeps each artist-authored weapon and gripping hand at source coordinates', async () => {
+test('gameplay sprites contain only the prop; all weapons share one separate hand', async () => {
   const ids = new Set([...SHOP_WEAPONS.map(item => item.weapon.id), ...WEAPONS.map(weapon => weapon.id)]);
   assert.equal(ids.size, 25);
   for (const id of ids) {
-    const source = await readFile(`tools/weapon-layers/_source/${id}.png`);
+    const sourceComposite = await readFile(`tools/weapon-layers/_source/${id}.png`);
+    const propLayer = await readFile(`tools/weapon-layers/${id}.png`);
     const gameSprite = await readFile(`public/characters/weapons/${id}.png`);
-    assert.deepEqual(gameSprite, source, `${id} must not be shifted or have its hand replaced`);
-    assert.equal(gameSprite.subarray(1, 4).toString(), 'PNG', `${id} source art`);
+    assert.deepEqual(gameSprite, propLayer, `${id} must publish the hand-free prop layer`);
+    assert.notDeepEqual(gameSprite, sourceComposite, `${id} must not keep the source hand`);
+    assert.equal(gameSprite.subarray(1, 4).toString(), 'PNG', `${id} prop art`);
     assert.equal(gameSprite.readUInt32BE(16), 402, `${id} width`);
     assert.equal(gameSprite.readUInt32BE(20), 600, `${id} height`);
+    assert.equal(heldWeaponHandPath(id), '/characters/parts/hand_right.png', `${id} uses the shared hand`);
   }
 });
 
@@ -65,12 +68,12 @@ test('weapon component displays its picture and keeps a fallback for unknown sav
   assert.match(fallback, /Неизвестное оружие/); assert.match(fallback, /⚔/);
 });
 
-test('shop displays new images and legacy owned weapons without changing the game state', async () => {
+test('shop displays hand-free weapon previews and legacy items without changing game state', async () => {
   const state = createInitialState();
   state.storedWeapons = [WEAPONS.find(w => w.id === 'rusty_crowbar')];
   const before = JSON.stringify(state);
   const html = renderToStaticMarkup(React.createElement(GameContext.Provider, { value: { state, dispatch: () => {}, derived: {}, vkUser: null, isLoading: false, serverMode: false } }, React.createElement(StoreModal, { onClose: () => {} })));
-  // В магазине карточка показывает полный авторский хват, а не плоскую иконку.
+  // Store previews are cropped from the clean weapon-only layers.
   for (const item of SHOP_WEAPONS) {
     const preview = heldWeaponPreviewPath(item.weapon.id);
     assert.ok(preview, item.weapon.id);
