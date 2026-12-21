@@ -1,7 +1,6 @@
 // Моделька персонажа собрана из отдельных деталей в общих координатах кадра 402×600.
 // Порядок массива — снизу вверх: деталь рисуется поверх предыдущих.
-// Детали вырезаны из одного спрайта, поэтому сборка даёт исходную картинку
-// (это проверяет tests/character-parts.test.mjs).
+// Большинство деталей вырезано из одного спрайта; левая кисть зеркалит исходную правую.
 import { CLOTHING_PARTS, SUIT_PARTS } from './clothingParts';
 import { clothingSlot } from './shopCatalog';
 import { SUIT_IDS } from './clothingVisuals';
@@ -21,8 +20,8 @@ export type CharacterPart =
   | 'forearm_right'
   | 'head';
 
-// Правая кисть — отдельная зеркальная копия левой. Она не входит в композит
-// тела: CanvasCharacterLayers рисует её поверх чистого оружия.
+// Левая кисть зеркалит исходную правую. Правая не входит в композит тела:
+// CanvasCharacterLayers рисует её поверх чистого оружия.
 export const CHARACTER_PART_ORDER: readonly CharacterPart[] = [
   'torso',
   'thigh_left',

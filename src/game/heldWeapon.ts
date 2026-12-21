@@ -10,7 +10,7 @@ const ids = [
 export const heldWeaponPath = (id: string): string | undefined =>
   ids.some(known => known === id) ? `/characters/weapons/${id}.png` : undefined;
 
-// One mirrored copy of the left fist sits above every prop-only weapon layer.
+// The original right fist sits above every prop-only weapon layer.
 export const heldWeaponHandPath = (id: string): string | undefined =>
   heldWeaponPath(id) ? '/characters/parts/hand_right.png' : undefined;
 

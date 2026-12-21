@@ -40,7 +40,7 @@ test('character model is split into separate body parts drawn in a fixed order',
   assert.equal(bodyLayers().at(-1).part, 'head');
   assert.deepEqual(characterLayers([]), bodyLayers());
 
-  // The shared right hand is a separate mirrored overlay, not a body-part layer.
+  // The original right fist is a separate overlay, not a body-part layer.
   assert.equal(heldWeaponHandPath('shop_m4a4'), '/characters/parts/hand_right.png');
   await fullSize(heldWeaponHandPath('shop_m4a4'), 'shared right hand');
   assert.equal(heldWeaponHandPath('unknown'), undefined);

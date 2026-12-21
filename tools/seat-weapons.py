@@ -4,8 +4,8 @@ The source art in ``tools/weapon-layers/_source`` keeps the original authored
 weapon-and-hand composites for provenance. ``build-weapon-layers.py`` removes
 the embedded hands and writes the full-frame prop layers beside this script.
 This publisher copies those props to ``public`` and crops store previews from
-the same clean layers. The character's unified right hand is a separate DOM
-layer generated from the left-hand art.
+the same clean layers. The character's original right fist is a separate DOM
+layer; the left fist is mirrored from that same source art.
 """
 from pathlib import Path
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { heldWeaponHandPath, heldWeaponPath } from '../game/heldWeapon';
 
-// Clean weapon props and the shared mirrored right hand are separate layers.
+// Clean weapon props and the shared original right fist are separate layers.
 // Both full-frame images use the same 402×600 character coordinates; the hand
 // is emitted after the weapon so it visibly wraps around the grip.
 export const HeldWeapon = ({ weaponId, className }: { weaponId: string; className: string }) => {

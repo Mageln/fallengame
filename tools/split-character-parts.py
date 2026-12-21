@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Split the character, outfits and clothing into full-frame PNG layers.
 
-Body and clothing pieces keep the original 402×600 frame. The separate right
-hand is a horizontal mirror of the left fist, aligned to the right forearm;
-it is rendered above the hand-free weapon layer. Clothing and suits use the
-same part names as the body so sleeves follow the arms.
+Body and clothing pieces keep the original 402×600 frame. The right fist is
+restored from the original portrait; the left fist is its horizontal mirror.
+Weapon sprites stay hand-free and use the right fist as a shared overlay above
+all props. Clothing and suits use the same part names as the body.
 
 Run from the repository root: python3 tools/split-character-parts.py
 Requires Pillow and numpy; SVG clothing also uses node with @resvg/resvg-js.
@@ -20,8 +20,10 @@ from PIL import Image, ImageFilter
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'public/characters/parts'
 BODY = ROOT / 'public/characters/survivor-no-right-hand.png'
+BODY_FULL = ROOT / 'public/pers1.png'
 CLOTHING = ROOT / 'public/characters/clothing'
 RASTER = Path('/tmp/rast')
+RIGHT_HAND_REGION = (220, 280, 320, 360)
 
 # Порядок деталей тела снизу вверх. Правая кисть лежит отдельным DOM-слоем
 # над чистым оружием и не входит в композит тела.
@@ -150,22 +152,70 @@ def save(pixels, mask, name):
     Image.fromarray(layer, 'RGBA').save(OUT / f'{name}.png')
 
 
-def make_right_hand(left_hand, right_forearm):
-    """Mirror the left fist and attach it to the end of the right forearm."""
-    hand_bounds = left_hand.getchannel('A').getbbox()
-    forearm_bounds = right_forearm.getchannel('A').getbbox()
-    if hand_bounds is None or forearm_bounds is None:
-        raise SystemExit('cannot align the shared hand: missing hand or right forearm')
+def original_right_hand(full_body, body_without_right_hand):
+    """Extract the authored right fist from the full portrait by alpha diff."""
+    full_pixels = np.array(full_body.convert('RGBA'))
+    body_pixels = np.array(body_without_right_hand.convert('RGBA'))
+    if full_pixels.shape != body_pixels.shape or full_pixels.shape[1::-1] != (402, 600):
+        raise SystemExit('pers1.png and survivor-no-right-hand.png must both be 402×600')
 
-    hand = left_hand.crop(hand_bounds).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    right_hand = Image.new('RGBA', left_hand.size, (0, 0, 0, 0))
-    # The forearm's bottom/right edge is the wrist. Overlap by one row to avoid
-    # a transparent seam; retaining the crop's original size keeps both fists alike.
-    right_hand.alpha_composite(
-        hand,
-        (forearm_bounds[2] - hand.width, forearm_bounds[3] - 1),
-    )
-    return right_hand
+    x0, y0, x1, y1 = RIGHT_HAND_REGION
+    region = np.zeros(full_pixels.shape[:2], dtype=bool)
+    region[y0:y1, x0:x1] = True
+    changed = np.max(np.abs(full_pixels.astype(np.int16) - body_pixels.astype(np.int16)), axis=2) > 5
+    changed &= full_pixels[..., 3] > 0
+    if np.any(changed & ~region):
+        raise SystemExit('unexpected differences outside the original right-hand region')
+    if not changed.any():
+        raise SystemExit('could not find the original right fist in pers1.png')
+
+    hand_pixels = np.zeros_like(full_pixels)
+    hand_pixels[changed] = full_pixels[changed]
+    return Image.fromarray(hand_pixels, 'RGBA')
+
+
+def row_center(image, y):
+    """Mean x coordinate of the opaque pixels on one row."""
+    xs = np.flatnonzero(np.asarray(image.getchannel('A'))[y] > 0)
+    if not len(xs):
+        raise SystemExit(f'cannot align the shared hand: empty wrist row {y}')
+    return float(xs.mean())
+
+
+def make_left_hand(right_hand, right_forearm, left_forearm):
+    """Mirror the original right fist and attach it to the left wrist."""
+    hand_bounds = right_hand.getchannel('A').getbbox()
+    right_bounds = right_forearm.getchannel('A').getbbox()
+    left_bounds = left_forearm.getchannel('A').getbbox()
+    if hand_bounds is None or right_bounds is None or left_bounds is None:
+        raise SystemExit('cannot align the shared hand: missing hand or forearm')
+    if hand_bounds[1] != right_bounds[3]:
+        raise SystemExit('the original right fist must start at the right wrist')
+
+    hand = right_hand.crop(hand_bounds).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    flipped_alpha = np.asarray(hand.getchannel('A'))
+    flipped_top_xs = np.flatnonzero(flipped_alpha[0] > 0)
+    if not len(flipped_top_xs):
+        raise SystemExit('cannot align the shared hand: empty mirrored wrist row')
+
+    right_end_y = right_bounds[3] - 1
+    left_end_y = left_bounds[3] - 1
+    right_end_center = row_center(right_forearm, right_end_y)
+    left_end_center = row_center(left_forearm, left_end_y)
+    source_hand_center = row_center(right_hand, hand_bounds[1])
+    # Preserve the hand-to-forearm offset from the source pose, reflected for
+    # the left side; the left forearm ends one pixel higher than the right one.
+    mirrored_hand_center = left_end_center - (source_hand_center - right_end_center)
+    x = round(mirrored_hand_center - float(flipped_top_xs.mean()))
+    # Overlap one pixel with the forearm to hide the hard cut at the wrist.
+    y = left_bounds[3] - 1
+
+    left_hand = Image.new('RGBA', right_hand.size, (0, 0, 0, 0))
+    left_hand.alpha_composite(hand, (x, y))
+    placed_bounds = left_hand.getchannel('A').getbbox()
+    if placed_bounds is None or not np.array_equal(np.asarray(left_hand.crop(placed_bounds)), np.asarray(hand)):
+        raise SystemExit('the mirrored left fist was clipped while aligning it to the wrist')
+    return left_hand
 
 
 def raster_svg_clothing():
@@ -215,8 +265,8 @@ def garment_slot(item):
 def cuff_mask(pixels, forearm):
     """Манжета — нижняя часть правого рукава, а не всё, что попало в зону.
 
-    Рукав кладётся поверх стыка с отдельной зеркальной кистью, а само оружие
-    остаётся чистым пропом под этими слоями.
+    Рукав кладётся поверх стыка с отдельной кистью, а само оружие остаётся
+    чистым пропом под этими слоями.
     """
     return forearm & (pixels[..., 3] > 0)
 
@@ -229,6 +279,11 @@ def split_garment(pixels, item, bounds, cuts):
     for name in SLOT_PARTS[slot]:
         mask = masks[name]
         mask = mask & (pixels[..., 3] > 0)
+        if item.startswith('suit_') and name == 'hand_left':
+            # The normalized body hand is drawn underneath the suit; leave its
+            # silhouette transparent so the outfit cannot restore the old fist.
+            shared_hand = np.asarray(Image.open(OUT / 'hand_left.png').getchannel('A')) > 0
+            mask &= ~shared_hand
         if not mask.any():
             continue
         file_name = f'cloth_{item}_{name}.png'
@@ -262,11 +317,21 @@ def main():
     for name in PART_ORDER:
         save(pixels, masks[name], name)
 
-    # Правая кисть повторяет левую: зеркалим исходный арт и привязываем его к
-    # концу предплечья, чтобы все виды оружия использовали одинаковую руку.
-    left_hand = Image.open(OUT / 'hand_left.png').convert('RGBA')
+    # Проверяем исходное разбиение до замены левой кисти зеркальной копией.
+    rebuilt = Image.new('RGBA', body.size, (0, 0, 0, 0))
+    for name in PART_ORDER:
+        rebuilt.alpha_composite(Image.open(OUT / f'{name}.png').convert('RGBA'))
+    diff = np.abs(np.array(rebuilt).astype(int) - pixels.astype(int)).max(axis=2)
+    assert diff[alpha > 0].max() == 0, 'исходные детали тела должны совпадать со спрайтом'
+
+    # Правая кисть берётся из полного портрета, левая — её зеркальная копия,
+    # подогнанная к запястью. Так обе кисти используют одну и ту же форму.
+    full_body = Image.open(BODY_FULL).convert('RGBA')
+    right_hand = original_right_hand(full_body, body)
     right_forearm = Image.open(OUT / 'forearm_right.png').convert('RGBA')
-    make_right_hand(left_hand, right_forearm).save(OUT / 'hand_right.png')
+    left_forearm = Image.open(OUT / 'forearm_left.png').convert('RGBA')
+    right_hand.save(OUT / 'hand_right.png')
+    make_left_hand(right_hand, right_forearm, left_forearm).save(OUT / 'hand_left.png')
 
     # Костюмы: цельный арт режется теми же деталями, что и тело.
     suits = {}
@@ -292,20 +357,14 @@ def main():
         if pieces:
             clothing[item] = pieces
 
-    # Контроль: детали тела обязаны складываться в исходный спрайт.
-    rebuilt = Image.new('RGBA', body.size, (0, 0, 0, 0))
-    for name in PART_ORDER:
-        rebuilt.alpha_composite(Image.open(OUT / f'{name}.png').convert('RGBA'))
-    diff = np.abs(np.array(rebuilt).astype(int) - pixels.astype(int)).max(axis=2)
-    assert diff[alpha > 0].max() == 0, 'сборка деталей тела должна совпадать со спрайтом'
-
     manifest = {
         'source': '/characters/survivor-no-right-hand.png',
+        'hand_source': '/pers1.png',
         'width': body.size[0],
         'height': body.size[1],
-        'note': ('Детали лежат в координатах кадра 402×600. Правая кисть — зеркальная копия '
-                 'левой и рисуется поверх чистого слоя оружия. Одежда и костюмы используют те же '
-                 'имена деталей, поэтому рукава двигаются вместе с руками.'),
+        'note': ('Детали лежат в координатах кадра 402×600. Правая кисть взята из исходного '
+                 'портрета, левая — её зеркальная копия, привязанная к запястью. Правая кисть '
+                 'рисуется поверх чистого слоя оружия. Одежда и костюмы используют те же имена деталей.'),
         'order': PART_ORDER,
         'parts': ALL_PARTS,
         'held_weapon_hand': '/characters/parts/hand_right.png',
