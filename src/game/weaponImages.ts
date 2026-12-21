@@ -2,7 +2,7 @@
 const images: Readonly<Record<string, string>> = {
   shop_branch: '/weapon/vetka.webp', shop_deagle: '/weapon/deagle.jpg',
   shop_m4a4: '/weapon/m4a4.webp', shop_awp: '/weapon/awp.webp',
-  shop_knuckles: '/weapon/shop_knuckles.jpg', shop_bat: '/weapon/shop_bat.jpg',
+  shop_bat: '/weapon/shop_bat.jpg',
   shop_pistol: '/weapon/shop_pistol.jpg', shop_smg: '/weapon/shop_smg.jpg', shop_rifle: '/weapon/shop_rifle.jpg',
   rusty_pistol: '/weapon/shop_pistol.jpg', rusty_crowbar: '/weapon/rusty_crowbar.jpg',
   butcher_cleaver: '/weapon/butcher_cleaver.jpg', nailed_bat: '/weapon/nailed_bat.jpg',

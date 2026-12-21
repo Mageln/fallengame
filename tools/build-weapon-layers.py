@@ -3,8 +3,8 @@
 The input PNGs in ``_source`` are the artist-authored full-frame composites.
 This analyzer removes the embedded hand and bridges the weapon along its axis;
 ``seat-weapons.py`` publishes the resulting prop-only PNGs to ``public``. The
-character's single right-hand layer is generated separately from its left hand
-by ``split-character-parts.py`` and rendered above these weapon layers.
+character's original right-hand layer is generated from the portrait by
+``split-character-parts.py``; the mirrored left hand uses the same source art.
 
 It also writes ``_hand.png`` as a diagnostic intersection of the source hands;
 that file is not used by the gameplay renderer.

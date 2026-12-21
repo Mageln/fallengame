@@ -22,13 +22,34 @@ test('every shop and existing weapon has an available allowlisted image', async 
     assert.ok(path, weapon.id); await access(`public${path}`);
   }
   for (const item of SHOP_WEAPONS) assert.equal(item.image, weaponImage(item.weapon.id));
+  assert.equal(weaponImage('shop_knuckles'), undefined);
   assert.equal(weaponImage('__proto__'), undefined);
   assert.equal(weaponImage('../../something'), undefined);
 });
 
+test('retired knuckles art is absent from public assets, build output, and generator inputs', async () => {
+  const removedFiles = [
+    'public/characters/weapons/hand/shop_knuckles.png',
+    'public/characters/weapons/shop_knuckles.png',
+    'public/icon/shop/shop_knuckles.svg',
+    'public/weapon/shop_knuckles.jpg',
+    'tools/weapon-layers/_source/shop_knuckles.png',
+    'tools/weapon-layers/hands/shop_knuckles.png',
+    'tools/weapon-layers/shop_knuckles.png',
+    'build/characters/weapons/hand/shop_knuckles.png',
+    'build/characters/weapons/shop_knuckles.png',
+    'build/icon/shop/shop_knuckles.svg',
+    'build/weapon/shop_knuckles.jpg',
+  ];
+  for (const path of removedFiles) {
+    await assert.rejects(access(path), { code: 'ENOENT' }, `${path} should be removed`);
+  }
+});
+
 test('gameplay sprites contain only the prop; all weapons share one separate hand', async () => {
   const ids = new Set([...SHOP_WEAPONS.map(item => item.weapon.id), ...WEAPONS.map(weapon => weapon.id)]);
-  assert.equal(ids.size, 25);
+  assert.equal(ids.size, 24);
+  assert.ok(!ids.has('shop_knuckles'));
   for (const id of ids) {
     const sourceComposite = await readFile(`tools/weapon-layers/_source/${id}.png`);
     const propLayer = await readFile(`tools/weapon-layers/${id}.png`);
@@ -62,8 +83,9 @@ test('every weapon keeps a full-frame gameplay sprite and a tight held-weapon pr
 });
 
 test('weapon component displays its picture and keeps a fallback for unknown saved weapons', () => {
-  const html = renderToStaticMarkup(React.createElement(WeaponImage, { weapon: SHOP_WEAPONS[0].weapon }));
-  assert.match(html, /\/weapon\/shop_knuckles.jpg/); assert.match(html, /Кастет выжившего/);
+  const weapon = SHOP_WEAPONS.find(item => item.weapon.id === 'shop_bat').weapon;
+  const html = renderToStaticMarkup(React.createElement(WeaponImage, { weapon }));
+  assert.match(html, /\/weapon\/shop_bat.jpg/); assert.match(html, /Обычная бита/);
   const fallback = renderToStaticMarkup(React.createElement(WeaponImage, { weapon: { id: 'old_unknown', name: 'Неизвестное оружие', icon: '⚔' } }));
   assert.match(fallback, /Неизвестное оружие/); assert.match(fallback, /⚔/);
 });
@@ -73,6 +95,7 @@ test('shop displays hand-free weapon previews and legacy items without changing 
   state.storedWeapons = [WEAPONS.find(w => w.id === 'rusty_crowbar')];
   const before = JSON.stringify(state);
   const html = renderToStaticMarkup(React.createElement(GameContext.Provider, { value: { state, dispatch: () => {}, derived: {}, vkUser: null, isLoading: false, serverMode: false } }, React.createElement(StoreModal, { onClose: () => {} })));
+  assert.doesNotMatch(html, /Кастет выжившего|shop_knuckles/);
   // Store previews are cropped from the clean weapon-only layers.
   for (const item of SHOP_WEAPONS) {
     const preview = heldWeaponPreviewPath(item.weapon.id);

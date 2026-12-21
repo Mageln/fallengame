@@ -1,4 +1,3 @@
-import { SHOP_WEAPONS } from './shopCatalog';
 import { TUTORIAL_STEPS } from './tutorial';
 import { SHOP_CLOTHING, SHOP_SUITS } from './shopCatalog';
 import { InventoryItem, DailyQuest, Rarity, Weapon, WeaponMod, WeaponType, Zombie, ShelterItem, ShelterItemId, RoomSkin } from './types';
@@ -425,9 +424,9 @@ export const WEAPONS: Weapon[] = [
 
 export const getWeapon = (id: string): Weapon | undefined => WEAPONS.find((w) => w.id === id);
 
-// Стартовое оружие нового игрока.
+// Стартовое оружие нового игрока — ближний бой, не требует патронов.
 export const STARTER_WEAPON: Weapon = {
-  ...SHOP_WEAPONS.find(({ weapon }) => weapon.id === 'shop_knuckles')!.weapon,
+  ...WEAPONS.find((weapon) => weapon.id === 'rusty_crowbar')!,
 };
 
 // Стартовые характеристики героя.

@@ -55,7 +55,7 @@ test('joints stay inside the 402×600 frame', () => {
 
 test('every weapon uses a clean prop layer and the same separate right hand', async () => {
   const all = [...WEAPONS, ...SHOP_WEAPONS.map(entry => entry.weapon)];
-  assert.equal(all.length, 25);
+  assert.equal(all.length, 24);
   const { heldWeaponPath } = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
   for (const weapon of all) {
     const path = heldWeaponPath(weapon.id);

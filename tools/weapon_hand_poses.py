@@ -6,7 +6,6 @@ only for optional hand-splitting experiments.
 """
 # Store weapons that get a tight preview crop from the clean prop-only layer.
 SHOP_WEAPON_IDS = frozenset({
-    'shop_knuckles',
     'shop_bat',
     'shop_pistol',
     'shop_smg',
@@ -38,7 +37,6 @@ HAND_POSE_FOR_WEAPON: dict[str, str] = {
     'shop_bat': 'fist',
     'shop_branch': 'fist',
     'shop_deagle': 'fist',
-    'shop_knuckles': 'fist',
     'shop_m4a4': 'fist',
     'shop_pistol': 'fist',
     'shop_rifle': 'fist',

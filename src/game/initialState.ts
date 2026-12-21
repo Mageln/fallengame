@@ -37,7 +37,7 @@ export const createInitialState = (): GameState => ({
   carLevel: 1,
   currentDistrict: 'southgate',
   unlockedDistricts: ['southgate'],
-  // Стартовое оружие — кастет.
+  // Стартовое оружие — ржавый лом.
   weapon: { ...STARTER_WEAPON },
   storedWeapons: [],
   rustyPistolRewardVersion: 1,

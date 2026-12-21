@@ -427,12 +427,13 @@ test('shop purchases charge chosen currency once, preserve weapons on swap and m
   state = act(state, 'EQUIP_SHOP_WEAPON', { weaponId: 'shop_bat' });
   assert.equal(state.weapon.id, 'shop_bat');
   state = { ...state, weapon: { ...state.weapon, durability: 37, level: 2 } };
-  state = act(state, 'EQUIP_SHOP_WEAPON', { weaponId: 'shop_knuckles' });
+  state = act(state, 'EQUIP_SHOP_WEAPON', { weaponId: 'rusty_crowbar' });
   state = act(hydrateState(state), 'EQUIP_SHOP_WEAPON', { weaponId: 'shop_bat' });
   assert.equal(state.weapon.durability, 37);
   assert.equal(state.weapon.level, 2);
   const battle = act(state, 'START_BOSS_FIGHT', { bossId: '2' });
-  assert.equal(act(battle, 'EQUIP_SHOP_WEAPON', { weaponId: 'shop_knuckles' }).weapon.id, 'shop_bat');
+  assert.equal(act(battle, 'EQUIP_SHOP_WEAPON', { weaponId: 'rusty_crowbar' }).weapon.id, 'shop_bat');
+  assert.equal(act(state, 'BUY_SHOP_ITEM', { category: 'weapon', itemId: 'shop_knuckles', currency: 'gold' }), state);
   assert.equal(act(state, 'BUY_SHOP_ITEM', { category: 'weapon', itemId: 'shop_rifle', currency: 'other' }), state);
 });
 
@@ -693,19 +694,43 @@ test('district boss battle needs no health, medkits or working weapon and has no
 });
 
 
-test('old starter is replaced once and day-seven pistol survives reload and future cycles', async () => {
+test('retired starter weapons migrate to a crowbar and day-seven pistol survives reload', async () => {
   const { getWeapon } = await vite.ssrLoadModule('/src/game/constants.ts');
   const fresh = createInitialState();
-  assert.equal(fresh.weapon.id, 'shop_knuckles');
+  assert.equal(fresh.weapon.id, 'rusty_crowbar');
   const old = { ...fresh, weapon: { ...getWeapon('rusty_pistol'), level: 3 }, storedWeapons: [] };
   delete old.rustyPistolRewardVersion;
   const migrated = hydrateState(old);
-  assert.equal(migrated.weapon.id, 'shop_knuckles');
+  assert.equal(migrated.weapon.id, 'rusty_crowbar');
   assert.equal(migrated.rustyPistolRewardVersion, 1);
   const storedOld = { ...old, weapon: { ...fresh.weapon, id: 'shop_bat' }, storedWeapons: [old.weapon] };
   const migratedStored = hydrateState(storedOld);
   assert.equal(migratedStored.weapon.id, 'shop_bat');
-  assert.deepEqual(migratedStored.storedWeapons.map(w => w.id), ['shop_knuckles']);
+  assert.deepEqual(migratedStored.storedWeapons.map(w => w.id), ['rusty_crowbar']);
+  const ownedCrowbar = { ...getWeapon('rusty_crowbar'), level: 4, durability: 37 };
+  const migratedOwnedCrowbar = hydrateState({ ...old, storedWeapons: [ownedCrowbar] });
+  assert.equal(migratedOwnedCrowbar.weapon.id, 'rusty_crowbar');
+  assert.equal(migratedOwnedCrowbar.weapon.level, 4);
+  assert.equal(migratedOwnedCrowbar.weapon.durability, 37);
+  assert.deepEqual(migratedOwnedCrowbar.storedWeapons, []);
+
+  const retiredKnuckles = { ...fresh.weapon, id: 'shop_knuckles', name: 'Кастет выжившего' };
+  const migratedKnuckles = hydrateState({ ...fresh, weapon: retiredKnuckles });
+  assert.equal(migratedKnuckles.weapon.id, 'rusty_crowbar');
+  assert.ok(!migratedKnuckles.storedWeapons.some(w => w.id === 'shop_knuckles'));
+  const actionMigratedKnuckles = act({ ...fresh, weapon: retiredKnuckles }, 'TOGGLE_MAP');
+  assert.equal(actionMigratedKnuckles.weapon.id, 'rusty_crowbar');
+  const migratedKnucklesWithCrowbar = hydrateState({ ...fresh, weapon: retiredKnuckles, storedWeapons: [ownedCrowbar] });
+  assert.equal(migratedKnucklesWithCrowbar.weapon.level, 4);
+  assert.equal(migratedKnucklesWithCrowbar.weapon.durability, 37);
+  const storedKnuckles = hydrateState({ ...fresh, weapon: { ...fresh.weapon, id: 'shop_bat' }, storedWeapons: [retiredKnuckles] });
+  assert.deepEqual(storedKnuckles.storedWeapons.map(w => w.id), ['rusty_crowbar']);
+  const namedKnucklesWithoutId = { ...retiredKnuckles, id: undefined };
+  const migratedLegacyKnuckles = hydrateState({ ...fresh, weapon: namedKnucklesWithoutId });
+  assert.equal(migratedLegacyKnuckles.weapon.id, 'rusty_crowbar');
+  const storedLegacyKnuckles = hydrateState({ ...fresh, weapon: { ...fresh.weapon, id: 'shop_bat' }, storedWeapons: [namedKnucklesWithoutId] });
+  assert.deepEqual(storedLegacyKnuckles.storedWeapons.map(w => w.id), ['rusty_crowbar']);
+
   let earned = { ...migrated, loginRewards: { lastClaimDate: todayLocal(Date.now() - 86400000), streak: 6 } };
   earned = act(earned, 'CLAIM_LOGIN_REWARD');
   assert.equal(earned.storedWeapons.filter(w => w.id === 'rusty_pistol').length, 1);

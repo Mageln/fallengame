@@ -18,7 +18,6 @@ const weapon = (id: string, name: string, icon: string, type: Weapon['type'], da
   weapon: { id, name, icon, type, rarity, baseDamage: damage, attackSpeed: type === 'melee' ? 7 : 6, accuracy: type === 'melee' ? 0.82 : 0.8, critChance: 0.05, critDamage: 1.8, range: type === 'melee' ? 1 : 4, ammoType: type === 'melee' ? 'none' : 'bullets', ammoPerShot: type === 'melee' ? 0 : 1, durability: 100, maxDurability: 100, level: 0, upgraded: false, broken: false, mods: [] }, image: weaponImage(id) ?? `/icon/shop/${id}.svg`, price: shopPrice(price),
 });
 export const SHOP_WEAPONS: ShopWeapon[] = [
-  weapon('shop_knuckles', 'Кастет выжившего', '👊', 'melee', 8, 'common', { gold: 250, premium: 20 }),
   weapon('shop_bat', 'Обычная бита', '🏏', 'melee', 12, 'common', { gold: 500, premium: 35 }),
   weapon('shop_pistol', 'Пистолет дозорного', '🔫', 'firearm', 16, 'uncommon', { gold: 900, premium: 60 }),
   weapon('shop_smg', 'Пистолет-пулемёт', '🔫', 'firearm', 21, 'rare', { gold: 1500, premium: 95 }),

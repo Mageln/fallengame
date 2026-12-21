@@ -42,7 +42,7 @@ test('switching equipped weapon and reloading changes the overlay without mutati
   assert.notEqual(heldWeaponPath(state.weapon.id), starter); assert.equal(state.gold, spent);
   state = hydrateState(JSON.parse(JSON.stringify(state)));
   assert.equal(heldWeaponPath(state.weapon.id), '/characters/weapons/shop_bat.png');
-  state = gameReducer(state, { type: 'EQUIP_SHOP_WEAPON', weaponId: 'shop_knuckles' });
+  state = gameReducer(state, { type: 'EQUIP_SHOP_WEAPON', weaponId: 'rusty_crowbar' });
   assert.equal(heldWeaponPath(state.weapon.id), starter);
 });
 
@@ -83,8 +83,10 @@ test('Canvas keeps only the body while the hand-free prop and shared hand render
 });
 
 
-test('equipped weapons use the handless body plus one shared hand; unknown weapons keep the original body', async () => {
-  assert.equal(characterSpritePath('shop_knuckles'), '/characters/survivor-no-right-hand.png');
+test('equipped weapons use the handless body plus one shared hand; retired knuckles are no longer allowlisted', async () => {
+  assert.equal(heldWeaponPath('shop_knuckles'), undefined);
+  assert.equal(heldWeaponHandPath('shop_knuckles'), undefined);
+  assert.equal(characterSpritePath('shop_knuckles'), '/pers1.png');
   for (const weapon of [...WEAPONS, ...SHOP_WEAPONS.map(entry => entry.weapon)]) assert.equal(characterSpritePath(weapon.id), '/characters/survivor-no-right-hand.png');
   assert.equal(characterSpritePath('unknown'), '/pers1.png');
   const body = await readFile('public/characters/survivor-no-right-hand.png');
