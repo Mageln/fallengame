@@ -9,6 +9,7 @@ after(() => vite.close());
 const { WEAPONS, UNARMED_WEAPON_ID } = await vite.ssrLoadModule('/src/game/constants.ts');
 const { SHOP_WEAPONS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
 const { heldWeaponHandPath, heldWeaponPath, characterSpritePath } = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
+const { characterLayers } = await vite.ssrLoadModule('/src/game/characterParts.ts');
 const { HeldWeapon } = await vite.ssrLoadModule('/src/components/HeldWeapon.tsx');
 const { CanvasCharacterLayers } = await vite.ssrLoadModule('/src/components/FallenCanvas/CanvasCharacterLayers.tsx');
 const { drawCharacter, getHeldWeaponPosition } = await vite.ssrLoadModule('/src/components/FallenCanvas/drawCharacter.ts');
@@ -40,16 +41,23 @@ test('unarmed players switch between real weapons and reload without a fist item
   const starter = heldWeaponPath(state.weapon.id);
   assert.equal(starter, undefined);
   assert.equal(characterSpritePath(state.weapon.id), '/pers1.png');
+  assert.ok(characterLayers(state.equipmentIds, !starter).some(layer => layer.part === 'hand_right'));
+  assert.equal(renderToStaticMarkup(React.createElement(HeldWeapon, { weaponId: state.weapon.id, className: 'weapon' })), '');
   state = gameReducer(state, { type: 'BUY_SHOP_ITEM', category: 'weapon', itemId: 'shop_bat', currency: 'gold' });
   const spent = state.gold;
   state = gameReducer(state, { type: 'EQUIP_SHOP_WEAPON', weaponId: 'shop_bat' });
   assert.equal(heldWeaponPath(state.weapon.id), '/characters/weapons/shop_bat.png');
+  assert.ok(!characterLayers(state.equipmentIds, !heldWeaponPath(state.weapon.id)).some(layer => layer.part === 'hand_right'));
   assert.equal(state.gold, spent);
   assert.ok(!state.storedWeapons.some((weapon) => weapon.id === UNARMED_WEAPON_ID));
   state = hydrateState(JSON.parse(JSON.stringify(state)));
   assert.equal(heldWeaponPath(state.weapon.id), '/characters/weapons/shop_bat.png');
   state = gameReducer(state, { type: 'EQUIP_SHOP_WEAPON', weaponId: 'rusty_crowbar' });
   assert.equal(heldWeaponPath(state.weapon.id), '/characters/weapons/rusty_crowbar.png');
+  assert.ok(!characterLayers(state.equipmentIds, !heldWeaponPath(state.weapon.id)).some(layer => layer.part === 'hand_right'));
+  const equippedCrowbar = renderToStaticMarkup(React.createElement(HeldWeapon, { weaponId: state.weapon.id, className: 'weapon' }));
+  assert.match(equippedCrowbar, /characters\/weapons\/rusty_crowbar\.png/);
+  assert.match(equippedCrowbar, /characters\/parts\/hand_right\.png/);
 });
 
 test('transparent-bound positioning preserves weapon beyond the character silhouette', () => {
@@ -86,6 +94,11 @@ test('Canvas keeps only the body while the hand-free prop and shared hand render
   assert.match(composed, /characters\/weapons\/shop_bat.png/);
   assert.match(composed, /characters\/parts\/hand_right.png/);
   assert.ok(composed.indexOf('data-character-layer="weapon"') < composed.indexOf('data-character-layer="weapon-hand"'));
+  const unarmed = renderToStaticMarkup(React.createElement(CanvasCharacterLayers, {
+    layerRootRef: { current: null }, frameRef: { current: null }, artworkRef: { current: null },
+    partLayers: [], cuffImages: [], clothingImages: [], heldWeaponImage: null, heldWeaponHandImage: null, capImage: null,
+  }));
+  assert.doesNotMatch(unarmed, /data-character-layer="weapon(?:-hand)?"/);
 });
 
 

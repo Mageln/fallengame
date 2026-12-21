@@ -1,4 +1,3 @@
-import { hasEquippedSuit } from '../game/clothingVisuals';
 import { StaffBadge } from '../components/StaffBadge';
 import { ModerationPanel } from '../components/ModerationPanel';
 import { HeldWeapon } from '../components/HeldWeapon';
@@ -54,7 +53,7 @@ export const SurvivorProfile = ({ onClose, onWorkshop, onBosses, onInventory, on
       </div>
       {tab === 'file' ? <div className={styles.content} role="tabpanel">
         <div className={styles.hero}>
-          <div className={styles.portrait}><span className={styles.portraitLabel}>ЛИЧНОЕ ДЕЛО / 01</span>{vkUser?.photo_200 ? <img src={vkUser.photo_200} alt="Аватар VK" /> : <span className={styles.characterPortrait}><CharacterParts equipmentIds={state.equipmentIds} className={styles.characterImage} />{!hasEquippedSuit(state.equipmentIds) && state.equipmentIds.includes('shop_cap') && <img className={styles.capOverlay} src="/characters/survivor-cap-v2.png" alt="" />}<HeldWeapon weaponId={state.weapon.id} className={styles.clothingOverlay} /><CuffLayer equipmentIds={state.equipmentIds} className={styles.clothingOverlay} /></span>}<span className={styles.portraitFooter}>ПОСЛЕДНИЙ РУБЕЖ</span></div>
+          <div className={styles.portrait}><span className={styles.portraitLabel}>ЛИЧНОЕ ДЕЛО / 01</span>{vkUser?.photo_200 ? <img src={vkUser.photo_200} alt="Аватар VK" /> : <span className={styles.characterPortrait}><CharacterParts equipmentIds={state.equipmentIds} weaponId={state.weapon.id} className={styles.characterImage} /><HeldWeapon weaponId={state.weapon.id} className={styles.clothingOverlay} /><CuffLayer equipmentIds={state.equipmentIds} className={styles.clothingOverlay} /></span>}<span className={styles.portraitFooter}>ПОСЛЕДНИЙ РУБЕЖ</span></div>
           <div className={styles.identity}>
             <span className={styles.sectionLabel}>● СТАТУС: ВЫЖИВШИЙ</span><h3>{name}<StaffBadge role={staffRole} /></h3>{badge && <span className={styles.sectionLabel}>{badge.icon} {badge.name}</span>}
             <div className={styles.tags}><span>УРОВЕНЬ {format(state.level)}</span><span>★ {format(state.experience)} ОПЫТА</span></div>

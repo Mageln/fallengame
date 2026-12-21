@@ -5,6 +5,10 @@ import { CLOTHING_PARTS, SUIT_PARTS } from './clothingParts';
 import { clothingSlot } from './shopCatalog';
 import { SUIT_IDS } from './clothingVisuals';
 
+export const CHARACTER_FRAME_WIDTH = 402;
+export const CHARACTER_FRAME_HEIGHT = 600;
+export const SHOP_CAP_OVERLAY_BOUNDS = { x: 145, y: 23, width: 74 } as const;
+
 export type CharacterPart =
   | 'torso'
   | 'thigh_left'
@@ -18,11 +22,13 @@ export type CharacterPart =
   | 'hand_left'
   | 'upper_arm_right'
   | 'forearm_right'
+  | 'hand_right'
   | 'head';
 
-// Левая кисть зеркалит исходную правую. Правая не входит в композит тела:
-// CanvasCharacterLayers рисует её поверх чистого оружия.
-export const CHARACTER_PART_ORDER: readonly CharacterPart[] = [
+// Левая кисть зеркалит исходную правую. Правая кисть подключается к телу
+// только без оружия; при экипировке CanvasCharacterLayers кладёт её поверх пропа.
+type OutfitPart = Exclude<CharacterPart, 'hand_right'>;
+export const CHARACTER_PART_ORDER: readonly OutfitPart[] = [
   'torso',
   'thigh_left',
   'thigh_right',
@@ -73,10 +79,10 @@ export type CharacterLayer = {
 // с рисованным персонажем. Для игрового образа используем единые детализированные
 // комплекты разведчика и штурмовика; бонусы и названия предметов не меняются.
 export const CLOTHING_ART_BASE: Readonly<Record<string, string>> = {
-  shop_helmet: 'mil_assault_head',
-  head_ranger: 'mil_scout_head',
-  head_inferno: 'mil_assault_head',
-  head_volt: 'mil_scout_head',
+  // Военные PNG для слота головы содержат чужие лицо и шею. Используем вместо
+  // них прозрачные детали только головного убора в координатах базового спрайта.
+  mil_assault_head: 'shop_helmet',
+  mil_scout_head: 'head_ranger',
   shop_jacket: 'mil_scout_body',
   body_traveler: 'mil_scout_body',
   body_inferno: 'mil_assault_body',
@@ -101,8 +107,18 @@ export const garmentPartPath = (itemId: string, part: CharacterPart | 'cuff'): s
 export const bodyPartPath = (part: CharacterPart): string => `/characters/parts/${part}.png`;
 
 
-export const bodyLayers = (): CharacterLayer[] =>
-  CHARACTER_PART_ORDER.map(part => ({ part, src: bodyPartPath(part), kind: 'body' as const }));
+export const bodyLayers = (includeRightHand = false): CharacterLayer[] => {
+  const layers: CharacterLayer[] = CHARACTER_PART_ORDER.map(part => ({ part, src: bodyPartPath(part), kind: 'body' }));
+  if (!includeRightHand) return layers;
+
+  // Без оружия возвращаем исходный правый кулак; при экипировке он добавляется
+  // отдельным слоем поверх выбранного предмета.
+  const forearmIndex = layers.findIndex(layer => layer.part === 'forearm_right');
+  layers.splice(forearmIndex + 1, 0, {
+    part: 'hand_right', src: bodyPartPath('hand_right'), kind: 'body',
+  });
+  return layers;
+};
 
 // Одежда и костюмы используют те же имена деталей, что и тело, поэтому рукав
 // и штанина двигаются вместе с конечностью. Порядок предметов фиксированный:
@@ -113,7 +129,7 @@ export const clothingLayers = (equipmentIds: readonly string[]): CharacterLayer[
   const suitParts = suit ? SUIT_PARTS[suit] : undefined;
   if (suit && suitParts) {
     return CHARACTER_PART_ORDER
-      .filter((part): part is CharacterPart => suitParts.includes(part))
+      .filter((part): part is OutfitPart => suitParts.includes(part))
       .map(part => ({ part, src: garmentPartPath(suit, part), kind: 'clothing', itemId: suit }));
   }
 
@@ -157,8 +173,25 @@ export const cuffLayers = (equipmentIds: readonly string[]): CharacterLayer[] =>
   return layers;
 };
 
-// Полный порядок отрисовки: тело, одежда, оружие, затем манжета.
-export const characterLayers = (equipmentIds: readonly string[]): CharacterLayer[] => [
-  ...bodyLayers(),
+// Головной убор выводится самостоятельным прозрачным слоем. Кепка — обрезанный
+// исходный PNG; остальные детали уже используют кадр 402×600.
+export const headwearLayers = (equipmentIds: readonly string[]): CharacterLayer[] => {
+  if (SUIT_IDS.some(id => equipmentIds.includes(id))) return [];
+
+  const layers = clothingLayers(equipmentIds).filter(layer => layer.part === 'head');
+  if (equipmentIds.includes('shop_cap')) {
+    layers.push({
+      part: 'head', src: '/characters/survivor-cap-v2.png', kind: 'clothing', itemId: 'shop_cap',
+    });
+  }
+  return layers;
+};
+
+// Слои тела и одежды; DOM-компоненты добавляют оружие и манжету поверх.
+export const characterLayers = (
+  equipmentIds: readonly string[],
+  includeRightHand = false
+): CharacterLayer[] => [
+  ...bodyLayers(includeRightHand),
   ...clothingLayers(equipmentIds),
 ];

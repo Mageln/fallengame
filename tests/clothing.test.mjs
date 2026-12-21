@@ -30,7 +30,17 @@ test('clothing catalog keeps legacy items working and sells two military sets by
     assert.equal(entry.effect, undefined);
     const png = await readFile(`public${entry.image}`);
     assert.equal(png.readUInt32BE(16), 402); assert.equal(png.readUInt32BE(20), 600);
-    assert.equal(clothingVisualPath(entry.item.id), entry.image);
+    const fallbackPath = entry.item.id === 'mil_scout_head'
+      ? '/characters/clothing/head_ranger.svg'
+      : entry.item.id === 'mil_assault_head'
+        ? '/characters/clothing/shop_helmet.svg'
+        : entry.image;
+    assert.equal(clothingVisualPath(entry.item.id), fallbackPath);
+    if (entry.slot === 'head') {
+      const fallback = await readFile(`public${fallbackPath}`, 'utf8');
+      assert.match(fallback, /viewBox="0 0 402 600"/);
+      assert.doesNotMatch(fallback, /mil_(?:scout|assault)_head\.png/);
+    }
   }
   assert.ok(isLegacyClothingId('shop_cap')); assert.ok(!isLegacyClothingId('mil_scout_body'));
   assert.deepEqual(new Set(SHOP_CLOTHING.map(e => e.slot)), new Set(['head', 'body', 'legs', 'feet']));
@@ -147,6 +157,7 @@ test('premium clothes glow in the DOM overlay while Canvas draws only the body',
     cuffImages: [], clothingImages: [], heldWeaponImage: null, capImage: null,
   }));
   assert.match(layerHtml, /data-item-id="head_volt"/);
+  assert.match(layerHtml, /data-character-layer="headwear"/);
   assert.match(layerHtml, /animated-clothing/);
   assert.match(layerHtml, /--clothing-glow:#4cdfff/);
 });
@@ -178,7 +189,7 @@ test('game DOM layers stack clothing, clean weapon, shared hand, cuff, then cap'
   const pants = image('/characters/parts/cloth_legs_traveler_thigh_left.png');
   const jacket = image('/characters/parts/cloth_body_toxic_torso.png');
   const suitEffect = image('/characters/clothing/suit_fire_lines.webp', 'suit_fire_lines');
-  const cap = image('/characters/survivor-cap-v2.png');
+  const cap = { ...image('/characters/survivor-cap-v2.png'), naturalWidth: 512, naturalHeight: 253 };
   const weapon = image('/characters/weapons/shop_m4a4.png');
   const weaponHand = image('/characters/parts/hand_right.png');
   const cuff = image('/characters/parts/cloth_body_toxic_cuff.png');
@@ -207,6 +218,9 @@ test('game DOM layers stack clothing, clean weapon, shared hand, cuff, then cap'
   assert.ok(html.indexOf('data-character-layer="weapon"') < html.indexOf('data-character-layer="weapon-hand"'));
   assert.ok(html.indexOf('data-character-layer="weapon-hand"') < html.indexOf('data-character-layer="cuff"'));
   assert.ok(html.indexOf('data-character-layer="cuff"') < html.indexOf('data-character-layer="cap"'));
+  assert.match(html, /left:36\.069/);
+  assert.match(html, /top:3\.833/);
+  assert.match(html, /width:18\.407/);
   const layerStyles = await readFile('src/style/PrisonCanvas/PrisonCanvas.module.scss', 'utf8');
   assert.match(layerStyles, /\.characterWeapon \{ z-index: 1000; \}/);
   assert.match(layerStyles, /\.characterWeaponHand \{ z-index: 1050; \}/);

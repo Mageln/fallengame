@@ -5,6 +5,13 @@ import type { ClothingEffect } from './shopCatalog';
 // The original cap uses its existing cropped sprite instead.
 const layerOrder = { legs: 0, feet: 1, body: 2, head: 3 } as const;
 
+// Военные PNG головы содержат чужие лицо и шею. Для fallback-портрета
+// подставляем соответствующий прозрачный спрайт только головного убора.
+const HEADWEAR_ART: Readonly<Record<string, string>> = {
+  mil_assault_head: 'shop_helmet',
+  mil_scout_head: 'head_ranger',
+};
+
 // Цельные костюмы: один предмет скрывает обычную одежду и состоит из двух слоёв —
 // самого костюма и файла с анимированным свечением.
 export const SUIT_IDS = ['suit_fire', 'suit_oni'] as const;
@@ -30,7 +37,8 @@ export const clothingVisualPath = (id: string): string => {
   if (suit) return `/characters/clothing/${id}.png`;
   const lines = Object.values(SUIT_LINES).find(linesId => linesId === id);
   if (lines) return `/characters/clothing/${id}.webp`;
-  return `/characters/clothing/${id}.${id.startsWith('mil_') ? 'png' : 'svg'}`;
+  const artId = HEADWEAR_ART[id] ?? id;
+  return `/characters/clothing/${artId}.${artId.startsWith('mil_') ? 'png' : 'svg'}`;
 };
 export const clothingEffect = (id: string): ClothingEffect | undefined => SHOP_CLOTHING.find(entry => entry.item.id === id)?.effect;
 export const isSuit = (id: string): boolean => SUIT_IDS.some(suit => suit === id);

@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
+import { inflateSync } from 'node:zlib';
 import { createServer } from 'vite';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
 const {
   CHARACTER_PART_ORDER, CHARACTER_JOINTS, SUIT_PART_BANDS, CLOTHING_ART_BASE,
-  bodyPartPath, bodyLayers, clothingLayers, cuffLayers, characterLayers,
+  bodyPartPath, bodyLayers, clothingLayers, cuffLayers, characterLayers, headwearLayers,
 } = await vite.ssrLoadModule('/src/game/characterParts.ts');
 const { heldWeaponHandPath } = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
 const { SUIT_IDS } = await vite.ssrLoadModule('/src/game/clothingVisuals.ts');
 const { SHOP_CLOTHING, SHOP_SUITS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
 const { WEAPONS } = await vite.ssrLoadModule('/src/game/constants.ts');
 const { SHOP_WEAPONS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
+const { CharacterParts } = await vite.ssrLoadModule('/src/components/CharacterParts.tsx');
 await vite.close();
 
 const png = async path => {
@@ -27,6 +31,61 @@ const fullSize = async (path, label) => {
   assert.ok(file.size > 400, `${label} не должен быть пустым`);
 };
 
+const decodeRgba = async path => {
+  const buf = await readFile(`public${path}`);
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  assert.equal(buf[24], 8, `${path} should use 8-bit channels`);
+  assert.equal(buf[25], 6, `${path} should use RGBA pixels`);
+  assert.equal(buf[28], 0, `${path} should not be interlaced`);
+  const chunks = [];
+  for (let offset = 8; offset < buf.length;) {
+    const length = buf.readUInt32BE(offset);
+    const type = buf.toString('ascii', offset + 4, offset + 8);
+    if (type === 'IDAT') chunks.push(buf.subarray(offset + 8, offset + 8 + length));
+    offset += 12 + length;
+    if (type === 'IEND') break;
+  }
+  const raw = inflateSync(Buffer.concat(chunks));
+  const stride = width * 4;
+  const pixels = Buffer.alloc(height * stride);
+  let source = 0;
+  const paeth = (a, b, c) => {
+    const p = a + b - c;
+    const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+    return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+  };
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[source++];
+    const row = y * stride;
+    for (let x = 0; x < stride; x += 1) {
+      const left = x >= 4 ? pixels[row + x - 4] : 0;
+      const up = y > 0 ? pixels[row - stride + x] : 0;
+      const upperLeft = y > 0 && x >= 4 ? pixels[row - stride + x - 4] : 0;
+      const predictor = filter === 1 ? left
+        : filter === 2 ? up
+          : filter === 3 ? Math.floor((left + up) / 2)
+            : filter === 4 ? paeth(left, up, upperLeft) : 0;
+      assert.ok(filter >= 0 && filter <= 4, `${path} has an unsupported PNG filter`);
+      pixels[row + x] = (raw[source++] + predictor) & 0xff;
+    }
+  }
+  return { width, height, pixels };
+};
+
+const alphaBounds = ({ width, height, pixels }) => {
+  let left = width, top = height, right = -1, bottom = -1, opaque = 0;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (!pixels[(y * width + x) * 4 + 3]) continue;
+      opaque += 1;
+      left = Math.min(left, x); top = Math.min(top, y);
+      right = Math.max(right, x); bottom = Math.max(bottom, y);
+    }
+  }
+  return opaque ? { left, top, right: right + 1, bottom: bottom + 1, opaque } : null;
+};
+
 test('character model is split into separate body parts drawn in a fixed order', async () => {
   assert.equal(CHARACTER_PART_ORDER.length, 13);
   assert.equal(new Set(CHARACTER_PART_ORDER).size, CHARACTER_PART_ORDER.length);
@@ -40,10 +99,40 @@ test('character model is split into separate body parts drawn in a fixed order',
   assert.equal(bodyLayers().at(-1).part, 'head');
   assert.deepEqual(characterLayers([]), bodyLayers());
 
-  // The original right fist is a separate overlay, not a body-part layer.
+  const unarmedBody = bodyLayers(true);
+  assert.equal(unarmedBody.length, CHARACTER_PART_ORDER.length + 1);
+  const handIndex = unarmedBody.findIndex(layer => layer.part === 'hand_right');
+  assert.equal(unarmedBody[handIndex - 1].part, 'forearm_right');
+  assert.equal(unarmedBody[handIndex + 1].part, 'head');
+  assert.equal(unarmedBody[handIndex].src, '/characters/parts/hand_right.png');
+  assert.equal(characterLayers([], true).some(layer => layer.part === 'hand_right'), true);
+  assert.equal(characterLayers([], false).some(layer => layer.part === 'hand_right'), false);
+
+  // Weapon poses keep the shared fist above the prop; the unarmed body uses it directly.
   assert.equal(heldWeaponHandPath('shop_m4a4'), '/characters/parts/hand_right.png');
   await fullSize(heldWeaponHandPath('shop_m4a4'), 'shared right hand');
   assert.equal(heldWeaponHandPath('unknown'), undefined);
+});
+
+test('the complete unarmed sprite differs from the handless weapon body only at the right fist', async () => {
+  const full = await decodeRgba('/pers1.png');
+  const handless = await decodeRgba('/characters/survivor-no-right-hand.png');
+  assert.equal(full.width, handless.width);
+  assert.equal(full.height, handless.height);
+  let count = 0, left = full.width, top = full.height, right = -1, bottom = -1;
+  for (let y = 0; y < full.height; y += 1) {
+    for (let x = 0; x < full.width; x += 1) {
+      const offset = (y * full.width + x) * 4;
+      if (full.pixels.subarray(offset, offset + 4).equals(handless.pixels.subarray(offset, offset + 4))) continue;
+      count += 1;
+      left = Math.min(left, x); top = Math.min(top, y);
+      right = Math.max(right, x); bottom = Math.max(bottom, y);
+    }
+  }
+  assert.ok(count > 1000, 'the original fist is present in the unarmed sprite');
+  assert.deepEqual({ left, top, right: right + 1, bottom: bottom + 1 }, {
+    left: 248, top: 307, right: 286, bottom: 344,
+  }, 'the body sprites differ only by the removed hand, not a baked weapon');
 });
 
 test('joints stay inside the 402×600 frame', () => {
@@ -106,6 +195,47 @@ test('every item of clothing is cut by the parts of its slot', async () => {
     }
     for (const layer of layers) await fullSize(layer.src, `${entry.item.id}:${layer.part}`);
   }
+});
+
+test('headgear is a standalone transparent overlay aligned to the original head', async () => {
+  const ids = new Set([
+    ...SHOP_CLOTHING.filter(entry => entry.slot === 'head' && entry.item.id !== 'shop_cap').map(entry => entry.item.id),
+    'head_inferno', 'head_ranger', 'head_volt', 'shop_helmet',
+  ]);
+  for (const id of ids) {
+    const layers = headwearLayers([id]);
+    assert.equal(layers.length, 1, id);
+    assert.equal(layers[0].part, 'head', id);
+    assert.equal(layers[0].itemId, id, id);
+    assert.equal(layers[0].src.startsWith('/characters/parts/cloth_'), true, id);
+    await fullSize(layers[0].src, `${id} transparent overlay`);
+
+    const bounds = alphaBounds(await decodeRgba(layers[0].src));
+    assert.ok(bounds, `${id} overlay is non-empty`);
+    assert.ok(bounds.left >= 135 && bounds.right <= 230, `${id} is aligned over the head: ${JSON.stringify(bounds)}`);
+    assert.ok(bounds.top <= 25 && bounds.bottom <= 70, `${id} contains only headwear, not a replacement face: ${JSON.stringify(bounds)}`);
+    assert.ok(bounds.opaque < 6000, `${id} stays a small transparent headwear layer`);
+  }
+
+  assert.deepEqual(headwearLayers(['suit_fire', 'shop_cap']), [], 'a full suit keeps its own head artwork');
+  const cap = headwearLayers(['shop_cap']);
+  assert.deepEqual(cap.map(layer => layer.src), ['/characters/survivor-cap-v2.png']);
+
+  const militaryHelmet = renderToStaticMarkup(React.createElement(CharacterParts, {
+    equipmentIds: ['mil_assault_head'], weaponId: 'fist', className: 'character',
+  }));
+  assert.match(militaryHelmet, /data-character-layer="headwear"/);
+  assert.match(militaryHelmet, /src="\/characters\/parts\/cloth_shop_helmet_head\.png"/);
+  assert.doesNotMatch(militaryHelmet, /cloth_mil_assault_head_head\.png/);
+
+  const capMarkup = renderToStaticMarkup(React.createElement(CharacterParts, {
+    equipmentIds: ['shop_cap'], weaponId: 'fist', className: 'character',
+  }));
+  assert.match(capMarkup, /data-item-id="shop_cap"/);
+  assert.match(capMarkup, /src="\/characters\/survivor-cap-v2\.png"/);
+  assert.match(capMarkup, /left:36\.069/);
+  assert.match(capMarkup, /top:3\.833/);
+  assert.match(capMarkup, /width:18\.407/);
 });
 
 test('legacy gear reuses painterly equipment art and outfit layers keep a stable slot order', async () => {

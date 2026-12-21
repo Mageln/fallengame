@@ -14,7 +14,7 @@ const CLOTHES: Record<string, string[]> = {
 
 const WeaponCard = ({ id }: { id: string }) => <div className="card">
   <div className="frame"><div className="sprite">
-    <CharacterParts equipmentIds={['suit_oni']} className="body" />
+    <CharacterParts equipmentIds={['suit_oni']} weaponId={id} className="body" />
     <HeldWeapon weaponId={id} className="overlay" />
     <CuffLayer equipmentIds={["suit_oni"]} className="overlay" />
   </div></div>
@@ -23,7 +23,7 @@ const WeaponCard = ({ id }: { id: string }) => <div className="card">
 
 const ClothCard = ({ name, ids }: { name: string; ids: string[] }) => <div className="card">
   <div className="frame"><div className="sprite">
-    <CharacterParts equipmentIds={ids} className="body" />
+    <CharacterParts equipmentIds={ids} weaponId="shop_pistol" className="body" />
     <HeldWeapon weaponId="shop_pistol" className="overlay" />
     <CuffLayer equipmentIds={ids} className="overlay" />
   </div></div>

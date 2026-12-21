@@ -189,10 +189,11 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
     };
   }, [state.weapon.id]);
 
-  const partsKey = characterLayers(state.equipmentIds).map(layer => `${layer.kind}:${layer.itemId ?? ''}:${layer.src}`).join(',');
+  const partsKey = characterLayers(state.equipmentIds, !heldWeaponPath(state.weapon.id))
+    .map(layer => `${layer.kind}:${layer.itemId ?? ''}:${layer.src}`).join(',');
   useEffect(() => {
     let cancelled = false;
-    const layers = characterLayers(state.equipmentIds);
+    const layers = characterLayers(state.equipmentIds, !heldWeaponPath(state.weapon.id));
     Promise.all(layers.map(layer => new Promise<PartImage | null>(resolve => {
       const image = new Image();
       image.onload = () => resolve({ image, part: layer.part, kind: layer.kind, itemId: layer.itemId });

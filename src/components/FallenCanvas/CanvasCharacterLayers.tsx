@@ -1,6 +1,12 @@
 import type { CSSProperties, RefObject } from 'react';
 import type { PartImage } from '../partComposite';
+import {
+  CHARACTER_FRAME_HEIGHT,
+  CHARACTER_FRAME_WIDTH,
+  SHOP_CAP_OVERLAY_BOUNDS,
+} from '../../game/characterParts';
 import { clothingEffect, EFFECT_COLORS, isSuit, isSuitLines } from '../../game/clothingVisuals';
+import { clothingSlot } from '../../game/shopCatalog';
 import type { ClothingEffect } from '../../game/shopCatalog';
 import styles from '../../style/PrisonCanvas/PrisonCanvas.module.scss';
 import '../ClothingLayers.scss';
@@ -27,6 +33,8 @@ const usableImage = (image: HTMLImageElement | null | undefined): image is HTMLI
 
 const sourceOf = (image: HTMLImageElement): string => image.currentSrc || image.src;
 const clothingIdOf = (image: HTMLImageElement): string => image.dataset?.clothingId ?? '';
+const layerKindFor = (id: string): 'headwear' | 'clothing' =>
+  clothingSlot(id) === 'head' ? 'headwear' : 'clothing';
 
 const glowFor = (id: string): ClothingEffect | undefined =>
   isSuit(id) || isSuitLines(id) ? 'fire' : clothingEffect(id);
@@ -86,10 +94,10 @@ export const CanvasCharacterLayers = ({
   const cuffsReady = cuffImages.length > 0 && cuffImages.every(layer => usableImage(layer.image));
   const cuffId = cuffImages[0]?.itemId ?? '';
   const capStyle: CSSProperties | undefined = readyCap ? {
-    left: `${145 / 402 * 100}%`,
-    top: `${23 / 600 * 100}%`,
-    width: `${74 / 402 * 100}%`,
-    height: `${(74 * readyCap.naturalHeight / readyCap.naturalWidth) / 600 * 100}%`,
+    left: `${SHOP_CAP_OVERLAY_BOUNDS.x / CHARACTER_FRAME_WIDTH * 100}%`,
+    top: `${SHOP_CAP_OVERLAY_BOUNDS.y / CHARACTER_FRAME_HEIGHT * 100}%`,
+    width: `${SHOP_CAP_OVERLAY_BOUNDS.width / CHARACTER_FRAME_WIDTH * 100}%`,
+    height: `${(SHOP_CAP_OVERLAY_BOUNDS.width * readyCap.naturalHeight / readyCap.naturalWidth) / CHARACTER_FRAME_HEIGHT * 100}%`,
     zIndex: 1200,
   } : undefined;
 
@@ -102,7 +110,7 @@ export const CanvasCharacterLayers = ({
             key={`parts-${group.id}`}
             className={`${styles.characterGarment}${glowFor(group.id) ? ' animated-clothing' : ''}`}
             style={garmentStyle(group.id, 10 + index)}
-            data-character-layer="clothing"
+            data-character-layer={layerKindFor(group.id)}
             data-item-id={group.id}
           >
             {group.layers.map((layer, partIndex) => (
@@ -122,7 +130,7 @@ export const CanvasCharacterLayers = ({
               key={`image-${id}-${index}`}
               className={`${styles.characterGarment}${glowFor(id) ? ' animated-clothing' : ''}`}
               style={garmentStyle(id, 10 + index)}
-              data-character-layer="clothing"
+              data-character-layer={layerKindFor(id)}
               data-item-id={id}
             >
               <img className={styles.characterLayerImage} src={sourceOf(image)} alt="" draggable={false} />

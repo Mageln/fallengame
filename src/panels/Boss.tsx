@@ -1,5 +1,4 @@
 import { Leaderboard } from '../components/Leaderboard';
-import { hasEquippedSuit } from '../game/clothingVisuals';
 import { HeldWeapon } from '../components/HeldWeapon';
 import { CharacterParts, CuffLayer } from '../components/CharacterParts';
 import { ResourceIcon, ResourceText } from '../components/ResourceIcon';
@@ -155,8 +154,7 @@ export const BossFightPanel = () => {
         <div>
           <div className={styles.playerPortrait}>
             <div ref={playerSpriteRef} className={styles.characterSprite}>
-              <CharacterParts equipmentIds={state.equipmentIds} className={styles.characterImage} />
-              {!hasEquippedSuit(state.equipmentIds) && state.equipmentIds.includes('shop_cap') && <img className={styles.capOverlay} src="/characters/survivor-cap-v2.png" alt="" />}
+              <CharacterParts equipmentIds={state.equipmentIds} weaponId={state.weapon.id} className={styles.characterImage} />
               <HeldWeapon weaponId={state.weapon.id} className={styles.clothingOverlay} />
               <CuffLayer equipmentIds={state.equipmentIds} className={styles.clothingOverlay} />
             </div>

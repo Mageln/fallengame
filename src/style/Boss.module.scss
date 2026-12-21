@@ -47,7 +47,6 @@
 /* Спрайт держит пропорции оригинала, а не квадратную обрезку портрета. */
 .characterSprite { position: relative; height: 100%; aspect-ratio: 402 / 600; }
 .arena .characterImage { display: block; width: 100%; height: 100%; object-fit: contain; border: 0; box-shadow: none; }
-.arena .capOverlay { position: absolute; left: 36.07%; top: 3.83%; width: 18.41%; height: auto; object-fit: contain; border: 0; box-shadow: none; }
 .arena strong { font-size: 11px; }
 .arena progress, .arenaStatus progress { width: 100%; height: 13px; accent-color: #78a447; }
 .energyLabel { color: #ffda68; font-size: 11px; font-weight: bold; }
@@ -92,7 +91,7 @@
 @keyframes blink { 0%, 92%, 100% { opacity: 1; } 93%, 97% { opacity: .2; } }
 @keyframes rattle { 50% { transform: translateX(2px) rotate(.3deg); } }
 @keyframes impact { from { transform: scale(1.5) translateY(9px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
-@media (max-width: 600px) { .panel { padding: 12px; } .header h2 { font-size: 18px; } .bossCard { flex-wrap: wrap; } .bossActions { width: 100%; } .bossCard button { width: 100%; } .arena { grid-template-columns: 1fr 1fr; padding: 6px; gap: 4px; } .arena > div:first-child { grid-column: 1; grid-row: 1; } .arena > div:last-child { grid-column: 2; grid-row: 1; } .arenaStatus { grid-column: 1 / -1; grid-row: 2; } .arena img { width: 65px; height: 72px; } .playerPortrait { width: clamp(97px, 28.1vw, 134px); height: clamp(145px, 42vw, 200px); } .arena .characterImage { width: 100%; height: 100%; } .arena .capOverlay { width: 18.41%; height: auto; } .timer { font-size: 16px; } .skillGrid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .panel { padding: 12px; } .header h2 { font-size: 18px; } .bossCard { flex-wrap: wrap; } .bossActions { width: 100%; } .bossCard button { width: 100%; } .arena { grid-template-columns: 1fr 1fr; padding: 6px; gap: 4px; } .arena > div:first-child { grid-column: 1; grid-row: 1; } .arena > div:last-child { grid-column: 2; grid-row: 1; } .arenaStatus { grid-column: 1 / -1; grid-row: 2; } .arena img { width: 65px; height: 72px; } .playerPortrait { width: clamp(97px, 28.1vw, 134px); height: clamp(145px, 42vw, 200px); } .arena .characterImage { width: 100%; height: 100%; } .timer { font-size: 16px; } .skillGrid { grid-template-columns: repeat(2, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .backdrop *, .backdrop *::before { animation: none !important; transition: none !important; } }
 
 /* В бою показываем противника целиком, без обрезки и растягивания. */
