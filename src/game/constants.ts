@@ -424,9 +424,31 @@ export const WEAPONS: Weapon[] = [
 
 export const getWeapon = (id: string): Weapon | undefined => WEAPONS.find((w) => w.id === id);
 
-// Стартовое оружие нового игрока — ближний бой, не требует патронов.
+// Internal combat fallback for an unarmed player; it is never a shop item.
+export const UNARMED_WEAPON_ID = 'fist';
+export const isUnarmedWeapon = (weapon?: Pick<Weapon, 'id'> | null): boolean => weapon?.id === UNARMED_WEAPON_ID;
+
+// Новичок начинает без оружия, полагаясь на кулаки.
 export const STARTER_WEAPON: Weapon = {
-  ...WEAPONS.find((weapon) => weapon.id === 'rusty_crowbar')!,
+  id: UNARMED_WEAPON_ID,
+  name: 'Кулак',
+  icon: '👊',
+  type: 'melee',
+  rarity: 'common',
+  baseDamage: 0,
+  attackSpeed: 7,
+  accuracy: 0.82,
+  critChance: 0.05,
+  critDamage: 1.8,
+  range: 1,
+  ammoType: 'none',
+  ammoPerShot: 0,
+  durability: 100,
+  maxDurability: 100,
+  level: 0,
+  upgraded: false,
+  broken: false,
+  mods: [],
 };
 
 // Стартовые характеристики героя.

@@ -5,7 +5,7 @@ import { Panel, PanelHeader, Group, Button, Text, Header, Box, Cell } from '@vko
 import { Icon28ArrowLeftOutline } from '@vkontakte/icons';
 import { useRouteNavigator } from '@vkontakte/vk-mini-apps-router';
 import { useGame } from '../game/GameContext';
-import { WEAPON_DAMAGE_PER_LEVEL, WEAPON_MAX_LEVEL } from '../game/constants';
+import { UNARMED_WEAPON_ID, WEAPON_DAMAGE_PER_LEVEL, WEAPON_MAX_LEVEL } from '../game/constants';
 import { weaponRepairCost, weaponUpgradeCost, weaponUpgradeUpgradeCost } from '../game/formulas';
 
 interface Props {
@@ -26,6 +26,9 @@ export const Workshop = ({ id }: Props) => {
         Мастерская
       </PanelHeader>
       <Group header={<Header>Оружие</Header>}>
+        {state.weapon.id === UNARMED_WEAPON_ID ? (
+          <Box><Text>Оружие не экипировано. В бою доступны удары кулаком; чтобы улучшать и чинить снаряжение, возьмите оружие в магазине.</Text></Box>
+        ) : <>
         <Cell 
           subtitle={
             state.weapon.broken 
@@ -84,6 +87,7 @@ export const Workshop = ({ id }: Props) => {
             🔧 Починить ({repairCost} <ResourceIcon name="matches" />)
           </Button>
         </Box>
+        </>}
       </Group>
 
       {/* Tips */}

@@ -8,7 +8,7 @@ import { ResourceIcon } from '../components/ResourceIcon';
 import { useEffect, useState } from 'react';
 import { useGame } from '../game/GameContext';
 import { carUpgradeCost, getDistrict, levelUpCost } from '../game/formulas';
-import { LOCATIONS } from '../game/constants';
+import { isUnarmedWeapon, LOCATIONS } from '../game/constants';
 import styles from '../style/SurvivorProfile.module.scss';
 import { casinoBadge } from '../game/casino';
 import { SKILL_DEFS, SKILL_MAX_LEVEL, skillCost } from '../game/profileSkills';
@@ -39,6 +39,7 @@ export const SurvivorProfile = ({ onClose, onWorkshop, onBosses, onInventory, on
   const carCost = carUpgradeCost(state.carLevel);
   const badge = casinoBadge(state.casino);
   const durabilityMax = Math.max(1, state.weapon.maxDurability);
+  const unarmed = isUnarmedWeapon(state.weapon);
   const go = (callback: () => void) => { onClose(); callback(); };
 
   return <div className={styles.backdrop} onClick={onClose}>
@@ -78,7 +79,15 @@ export const SurvivorProfile = ({ onClose, onWorkshop, onBosses, onInventory, on
           {[['⚔', 'УРОН', format(derived.damage)], ['✚', 'ВЫНОСЛИВОСТЬ', format(derived.stamina)], ['♣', 'УДАЧА', format(derived.luck)], ['◎', 'ШАНС КРИТА', `${(derived.crit * 100).toFixed(1)}%`]].map(([icon, label, value]) => <div className={styles.stat} key={label}><span>{icon}</span><div><small>{label}</small><strong>{value}</strong></div></div>)}
         </div>
         <div className={styles.gear}>
-          <WeaponImage weapon={state.weapon} className={styles.gearImage} /><div><small>СНАРЯЖЕНИЕ / ОСНОВНОЕ ОРУЖИЕ</small><h3>{state.weapon.name} <span>+{state.weapon.level}</span></h3><p className={state.weapon.broken ? styles.broken : ''}>{state.weapon.broken ? '⚠ ОРУЖИЕ СЛОМАНО' : `Прочность: ${format(state.weapon.durability)} / ${format(state.weapon.maxDurability)}`}</p><progress value={Math.min(state.weapon.durability, durabilityMax)} max={durabilityMax} aria-label="Прочность оружия" /></div>
+          {!unarmed && <WeaponImage weapon={state.weapon} className={styles.gearImage} />}
+          <div>
+            <small>СНАРЯЖЕНИЕ / {unarmed ? 'БЕЗ ОРУЖИЯ' : 'ОСНОВНОЕ ОРУЖИЕ'}</small>
+            <h3>{unarmed ? 'Кулачный бой' : <>{state.weapon.name} <span>+{state.weapon.level}</span></>}</h3>
+            {unarmed ? <p>Оружие не экипировано. В бою доступны удары кулаком.</p> : <>
+              <p className={state.weapon.broken ? styles.broken : ''}>{state.weapon.broken ? '⚠ ОРУЖИЕ СЛОМАНО' : `Прочность: ${format(state.weapon.durability)} / ${format(state.weapon.maxDurability)}`}</p>
+              <progress value={Math.min(state.weapon.durability, durabilityMax)} max={durabilityMax} aria-label="Прочность оружия" />
+            </>}
+          </div>
           <button type="button" data-tutorial-target="profile-workshop" onClick={() => go(onWorkshop)}>МАСТЕРСКАЯ ↗</button>
         </div>
         <div className={styles.links}><button type="button" data-tutorial-target="profile-inventory" onClick={() => go(onInventory)}>▣ ИНВЕНТАРЬ</button><button type="button" onClick={() => go(onBosses)}>⚔ БОССЫ</button><button type="button" onClick={() => go(onClan)}>☠ КЛАН</button></div>

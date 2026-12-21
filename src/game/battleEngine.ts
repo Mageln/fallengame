@@ -1,7 +1,7 @@
 import { nextBossKeyFor } from './bossKeys';
 import { SKILL_BLOCK_PERCENT, SKILL_HP_PER_LEVEL } from './profileSkills';
 import { bossExperience } from './experience';
-import { DAILY_QUESTS, getNextLockedRoom, WEAPON_BREAK_CHANCE, TURN_LIMIT, WEAK_POINT_STREAK, WEAK_POINT_TURNS, ENRAGE_THRESHOLD, STUN_CHANCE, POISON_CHANCE, POISON_TURNS, POISON_DAMAGE, BLOCK_COUNTER_MUL, EVADE_COUNTER_MUL } from './constants';
+import { DAILY_QUESTS, getNextLockedRoom, UNARMED_WEAPON_ID, WEAPON_BREAK_CHANCE, TURN_LIMIT, WEAK_POINT_STREAK, WEAK_POINT_TURNS, ENRAGE_THRESHOLD, STUN_CHANCE, POISON_CHANCE, POISON_TURNS, POISON_DAMAGE, BLOCK_COUNTER_MUL, EVADE_COUNTER_MUL } from './constants';
 import { totalStamina, ammoCostOf, bossBaseDamage, counterDamage, durabilityLossOf, maxDurabilityOf, blockCounterChance, playerEvasion, resolveIncoming } from './formulas';
 import { BOSSES } from './bosses';
 import { getBossAttackEntry, resetBossAttacks, setBossAttackEntry } from './bossAttacks';
@@ -119,7 +119,7 @@ export const spendAmmo = (state: GameState, hits: number): { state: GameState; d
 // Износ прочности: при нуле оружие разваливается, при износе <25% есть шанс поломки.
 export const wearWeapon = (state: GameState, hits: number): { state: GameState; broke: boolean } => {
   const w = state.weapon;
-  if (w.broken) return { state, broke: false };
+  if (w.broken || w.id === UNARMED_WEAPON_ID) return { state, broke: false };
   const durability = Math.max(0, w.durability - durabilityLossOf(w) * hits);
   const max = maxDurabilityOf(w);
   const collapses =

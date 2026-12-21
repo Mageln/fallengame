@@ -6,7 +6,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
 after(() => vite.close());
-const { WEAPONS } = await vite.ssrLoadModule('/src/game/constants.ts');
+const { WEAPONS, UNARMED_WEAPON_ID } = await vite.ssrLoadModule('/src/game/constants.ts');
 const { SHOP_WEAPONS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
 const { heldWeaponHandPath, heldWeaponPath, characterSpritePath } = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
 const { HeldWeapon } = await vite.ssrLoadModule('/src/components/HeldWeapon.tsx');
@@ -33,17 +33,23 @@ test('all weapons have safe full-frame props and share one right-hand overlay', 
   assert.equal(heldWeaponHandPath('__proto__'), undefined); assert.equal(heldWeaponHandPath('../weapon'), undefined);
 });
 
-test('switching equipped weapon and reloading changes the overlay without mutating economy', () => {
-  let state = { ...createInitialState(), gold: 1000 };
+test('unarmed players switch between real weapons and reload without a fist item', () => {
+  const crowbar = WEAPONS.find((weapon) => weapon.id === 'rusty_crowbar');
+  let state = { ...createInitialState(), gold: 1000, storedWeapons: [crowbar] };
+  assert.equal(state.weapon.id, UNARMED_WEAPON_ID);
+  const starter = heldWeaponPath(state.weapon.id);
+  assert.equal(starter, undefined);
+  assert.equal(characterSpritePath(state.weapon.id), '/pers1.png');
   state = gameReducer(state, { type: 'BUY_SHOP_ITEM', category: 'weapon', itemId: 'shop_bat', currency: 'gold' });
   const spent = state.gold;
-  const starter = heldWeaponPath(state.weapon.id);
   state = gameReducer(state, { type: 'EQUIP_SHOP_WEAPON', weaponId: 'shop_bat' });
-  assert.notEqual(heldWeaponPath(state.weapon.id), starter); assert.equal(state.gold, spent);
+  assert.equal(heldWeaponPath(state.weapon.id), '/characters/weapons/shop_bat.png');
+  assert.equal(state.gold, spent);
+  assert.ok(!state.storedWeapons.some((weapon) => weapon.id === UNARMED_WEAPON_ID));
   state = hydrateState(JSON.parse(JSON.stringify(state)));
   assert.equal(heldWeaponPath(state.weapon.id), '/characters/weapons/shop_bat.png');
   state = gameReducer(state, { type: 'EQUIP_SHOP_WEAPON', weaponId: 'rusty_crowbar' });
-  assert.equal(heldWeaponPath(state.weapon.id), starter);
+  assert.equal(heldWeaponPath(state.weapon.id), '/characters/weapons/rusty_crowbar.png');
 });
 
 test('transparent-bound positioning preserves weapon beyond the character silhouette', () => {

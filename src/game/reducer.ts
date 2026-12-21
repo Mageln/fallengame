@@ -30,7 +30,7 @@ import { CLAN_CREATE_GOLD,
   WEAPON_MAX_LEVEL,
   DAILY_QUESTS,
   normalizeWeapon,
-  STARTER_WEAPON,
+  UNARMED_WEAPON_ID,
   getWeapon,
   DEFAULT_STATS,
 } from './constants';
@@ -50,7 +50,7 @@ import {
 import { normalizeBossAttacks, resetBossAttacks } from './bossAttacks';
 import { todayLocal } from './survival';
 import { clanRating, normalizeClanName, validateClanName, CLAN_EMBLEMS, CLAN_MEMBER_BONUS } from './clans';
-import { ClanState, ClanWarHistoryEntry, ClanWarState, GameAction, GameState, Weapon } from './types';
+import { ClanState, ClanWarHistoryEntry, ClanWarState, GameAction, GameState } from './types';
 
 const rollGast = (state: GameState): GameState => {
   const week = weekKey();
@@ -152,54 +152,9 @@ const computeClanWarGold = (win: boolean, streak: number): number => {
   return CLAN_WAR_GOLD_LOSS;
 };
 
-const isRemovedKnuckles = (weapon?: Partial<Weapon> | null): boolean =>
-  weapon?.id === 'shop_knuckles' || (!weapon?.id && weapon?.name === 'Кастет выжившего');
-
-// One-time migration of the former rusty-pistol starter to the current melee starter.
-export const migrateStarterWeapon = (state: GameState): GameState => {
-  if (state.rustyPistolRewardVersion === 1) return state;
-  const stored = Array.isArray(state.storedWeapons) ? state.storedWeapons.filter(Boolean) : [];
-  const equippedOld = state.weapon?.id === 'rusty_pistol' || (!state.weapon?.id && state.weapon?.name === 'Ржавый пистолет');
-  const storedOld = stored.some((weapon) => weapon.id === 'rusty_pistol');
-  const remaining = stored.filter((weapon) => weapon.id !== 'rusty_pistol');
-  const starterIndex = remaining.findIndex((weapon) => weapon.id === STARTER_WEAPON.id);
-  const alreadyHasStarter = state.weapon?.id === STARTER_WEAPON.id || starterIndex >= 0;
-  let weapon = state.weapon;
-  if (equippedOld) {
-    weapon = starterIndex >= 0
-      ? remaining.splice(starterIndex, 1)[0]
-      : { ...STARTER_WEAPON, mods: [] };
-  } else if (storedOld && !alreadyHasStarter) {
-    remaining.push({ ...STARTER_WEAPON, mods: [] });
-  }
-  return { ...state, weapon, storedWeapons: remaining, rustyPistolRewardVersion: 1 };
-};
-
-// Saved inventories may still contain the retired knuckles; replace them with
-// the starter melee weapon instead of leaving an unusable item or discarding it.
-export const migrateRemovedKnuckles = (state: GameState): GameState => {
-  const stored = Array.isArray(state.storedWeapons) ? state.storedWeapons.filter(Boolean) : [];
-  const equippedKnuckles = isRemovedKnuckles(state.weapon);
-  const storedKnuckles = stored.some(isRemovedKnuckles);
-  if (!equippedKnuckles && !storedKnuckles) return state;
-
-  const remaining = stored.filter((weapon) => !isRemovedKnuckles(weapon));
-  let weapon = state.weapon;
-  if (equippedKnuckles) {
-    const starterIndex = remaining.findIndex((item) => item.id === STARTER_WEAPON.id);
-    weapon = starterIndex >= 0
-      ? remaining.splice(starterIndex, 1)[0]
-      : { ...STARTER_WEAPON, mods: [] };
-  } else if (storedKnuckles && state.weapon?.id !== STARTER_WEAPON.id
-      && !remaining.some((item) => item.id === STARTER_WEAPON.id)) {
-    remaining.push({ ...STARTER_WEAPON, mods: [] });
-  }
-  return { ...state, weapon, storedWeapons: remaining };
-};
-
 export const hydrateState = (state: GameState): GameState => {
   // Normalize old saves that may lack new fields
-  let normalized: GameState = { ...normalizeMapRaids(migrateRemovedKnuckles(migrateStarterWeapon(state))), casino: normalizeCasino(state.casino), bossKeys: normalizeBossKeys(state.bossKeys) };
+  let normalized: GameState = { ...normalizeMapRaids(state), casino: normalizeCasino(state.casino), bossKeys: normalizeBossKeys(state.bossKeys) };
   
   if (!normalized.inventory) {
     normalized = { ...normalized, inventory: [] };
@@ -372,7 +327,7 @@ export const hydrateState = (state: GameState): GameState => {
 
 export const gameReducer = (state: GameState, action: GameAction): GameState => {
   if (action.type !== 'HYDRATE_STATE') {
-    state = normalizeMapRaids(migrateRemovedKnuckles(migrateStarterWeapon(state)));
+    state = normalizeMapRaids(state);
     // Server snapshots from before the new skills also pass through this path.
     if (!state.profileSkills || state.profileSkills.weapon === undefined || state.profileSkills.heal === undefined) {
       state = { ...state, profileSkills: normalizeProfileSkills(state.profileSkills) };
@@ -592,6 +547,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     case 'BUY_EQUIPMENT':
       return reduceInventory(state, action);
     case 'UPGRADE_WEAPON': {
+      if (state.weapon.id === UNARMED_WEAPON_ID) return msg(state, 'Сначала найдите оружие.');
       if (state.weapon.level >= WEAPON_MAX_LEVEL) return msg(state, 'Заточка уже 10.');
       if (state.weapon.broken) return msg(state, 'Сначала почините оружие.');
       const cost = weaponUpgradeCost(state.weapon.level);
@@ -605,6 +561,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
       };
     }
     case 'UPGRADE_WEAPON_UPGRADE': {
+      if (state.weapon.id === UNARMED_WEAPON_ID) return msg(state, 'Сначала найдите оружие.');
       if (!state.weapon.upgraded) return msg(state, 'Модернизация уже доступна.');
       if (state.weapon.broken) return msg(state, 'Сначала почините оружие.');
       if (state.bullets < weaponUpgradeUpgradeCost()) return msg(state, `Модернизация: ${weaponUpgradeUpgradeCost()} патронов.`);
@@ -616,6 +573,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
       };
     }
     case 'REPAIR_WEAPON': {
+      if (state.weapon.id === UNARMED_WEAPON_ID) return msg(state, 'Кулаки не требуют ремонта.');
       if (!state.weapon.broken) return msg(state, 'Оружие целое.');
       const cost = weaponRepairCost();
       if (state.matches < cost) return msg(state, `Ремонт: ${cost} спичек.`);

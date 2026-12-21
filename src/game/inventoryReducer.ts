@@ -1,5 +1,5 @@
 import { SHOP_CLOTHING, SHOP_FREE_MODE, SHOP_SUITS, SHOP_WEAPONS, clothingSlot, isLegacyClothingId } from './shopCatalog';
-import { INVENTORY_SLOTS, INVENTORY_ITEMS, CRAFTING_RECIPES, DAILY_QUESTS, SHOP } from './constants';
+import { INVENTORY_SLOTS, INVENTORY_ITEMS, CRAFTING_RECIPES, DAILY_QUESTS, SHOP, UNARMED_WEAPON_ID } from './constants';
 import { msg, recordClanEvent } from './reducerShared';
 import type { GameAction, GameState } from './types';
 
@@ -39,7 +39,9 @@ export const reduceInventory = (state: GameState, action: InventoryAction): Game
       if (state.battle) return msg(state, 'Завершите бой перед сменой оружия.');
       const weapon = state.storedWeapons.find((item) => item.id === action.weaponId);
       if (!weapon) return state;
-      return { ...state, weapon, storedWeapons: [...state.storedWeapons.filter((item) => item.id !== weapon.id), state.weapon], lastMessage: `Выбрано оружие: ${weapon.name}.` };
+      const storedWeapons = state.storedWeapons.filter((item) => item.id !== weapon.id);
+      if (state.weapon.id !== UNARMED_WEAPON_ID) storedWeapons.push(state.weapon);
+      return { ...state, weapon, storedWeapons, lastMessage: `Выбрано оружие: ${weapon.name}.` };
     }
     case 'BUY_EQUIPMENT': {
       if (state.equipmentIds.includes(action.itemId)) return msg(state, 'Уже надето.');
