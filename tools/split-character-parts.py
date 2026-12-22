@@ -246,6 +246,13 @@ SLOT_PARTS = {
     'feet': ('foot_left', 'foot_right'),
 }
 
+# Берём только шлем/каску из магазинных PNG, не накладывая чужое лицо.
+# (crop box, placement in the 402×600 frame, output width)
+HEADWEAR_OVERLAY_CROPS = {
+    'mil_scout_head': ((125, 0, 237, 44), (125, 19), 112),
+    'mil_assault_head': ((128, 0, 234, 38), (126, 18), 110),
+}
+
 
 def garment_slot(item):
     """Слот предмета по его id: одежда красит только свои детали (штаны не трогают кисти)."""
@@ -304,6 +311,22 @@ def split_garment(pixels, item, bounds, cuts):
     return pieces
 
 
+def split_headwear_overlay(pixels, item):
+    """Extract the real shop helmet/cap while leaving its source face untouched."""
+    box, position, output_width = HEADWEAR_OVERLAY_CROPS[item]
+    source = Image.fromarray(pixels, 'RGBA')
+    headwear = source.crop(box)
+    if headwear.width != output_width:
+        output_height = max(1, round(headwear.height * output_width / headwear.width))
+        headwear = headwear.resize((output_width, output_height), Image.Resampling.LANCZOS)
+
+    overlay = Image.new('RGBA', (402, 600), (0, 0, 0, 0))
+    overlay.alpha_composite(headwear, position)
+    file_name = f'cloth_{item}_head.png'
+    overlay.save(OUT / file_name)
+    return {'head': f'/characters/parts/{file_name}'}
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     body = Image.open(BODY).convert('RGBA')
@@ -353,9 +376,17 @@ def main():
         if item.startswith('suit_'):
             continue
         item_pixels = np.array(Image.open(path).convert('RGBA'))
-        pieces = split_garment(item_pixels, item, bounds, cuts)
+        pieces = (
+            split_headwear_overlay(item_pixels, item)
+            if item in HEADWEAR_OVERLAY_CROPS
+            else split_garment(item_pixels, item, bounds, cuts)
+        )
         if pieces:
             clothing[item] = pieces
+
+    # Legacy item ids reuse the matching original military PNG overlays.
+    clothing['shop_helmet'] = {'head': '/characters/parts/cloth_mil_assault_head_head.png'}
+    clothing['head_ranger'] = {'head': '/characters/parts/cloth_mil_scout_head_head.png'}
 
     manifest = {
         'source': '/characters/survivor-no-right-hand.png',

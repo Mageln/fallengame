@@ -79,10 +79,9 @@ export type CharacterLayer = {
 // с рисованным персонажем. Для игрового образа используем единые детализированные
 // комплекты разведчика и штурмовика; бонусы и названия предметов не меняются.
 export const CLOTHING_ART_BASE: Readonly<Record<string, string>> = {
-  // Военные PNG для слота головы содержат чужие лицо и шею. Используем вместо
-  // них прозрачные детали только головного убора в координатах базового спрайта.
-  mil_assault_head: 'shop_helmet',
-  mil_scout_head: 'head_ranger',
+  // Берём только головной убор из исходных PNG магазина, не заменяя лицо персонажа.
+  shop_helmet: 'mil_assault_head',
+  head_ranger: 'mil_scout_head',
   shop_jacket: 'mil_scout_body',
   body_traveler: 'mil_scout_body',
   body_inferno: 'mil_assault_body',

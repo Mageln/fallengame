@@ -31,15 +31,16 @@ test('clothing catalog keeps legacy items working and sells two military sets by
     const png = await readFile(`public${entry.image}`);
     assert.equal(png.readUInt32BE(16), 402); assert.equal(png.readUInt32BE(20), 600);
     const fallbackPath = entry.item.id === 'mil_scout_head'
-      ? '/characters/clothing/head_ranger.svg'
+      ? '/characters/parts/cloth_mil_scout_head_head.png'
       : entry.item.id === 'mil_assault_head'
-        ? '/characters/clothing/shop_helmet.svg'
+        ? '/characters/parts/cloth_mil_assault_head_head.png'
         : entry.image;
     assert.equal(clothingVisualPath(entry.item.id), fallbackPath);
     if (entry.slot === 'head') {
-      const fallback = await readFile(`public${fallbackPath}`, 'utf8');
-      assert.match(fallback, /viewBox="0 0 402 600"/);
-      assert.doesNotMatch(fallback, /mil_(?:scout|assault)_head\.png/);
+      const fallback = await readFile(`public${fallbackPath}`);
+      assert.equal(fallback.readUInt32BE(16), 402);
+      assert.equal(fallback.readUInt32BE(20), 600);
+      assert.notEqual(fallbackPath, entry.image, 'character headwear must not replace the player face with the shop portrait');
     }
   }
   assert.ok(isLegacyClothingId('shop_cap')); assert.ok(!isLegacyClothingId('mil_scout_body'));
@@ -56,8 +57,15 @@ test('clothing catalog keeps legacy items working and sells two military sets by
     await access(`public${item.image}`);
   }
   for (const id of equippedClothingVisuals(SHOP_CLOTHING.filter(e => !e.item.id.startsWith('mil_')).map(e => e.item.id))) {
-    const svg = await readFile(`public${clothingVisualPath(id)}`, 'utf8');
-    assert.match(svg, /viewBox="0 0 402 600"/);
+    const path = clothingVisualPath(id);
+    if (path.endsWith('.svg')) {
+      const svg = await readFile(`public${path}`, 'utf8');
+      assert.match(svg, /viewBox="0 0 402 600"/);
+    } else {
+      const png = await readFile(`public${path}`);
+      assert.equal(png.readUInt32BE(16), 402);
+      assert.equal(png.readUInt32BE(20), 600);
+    }
   }
 });
 

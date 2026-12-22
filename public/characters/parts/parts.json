@@ -192,7 +192,7 @@
       "head": "/characters/parts/cloth_head_inferno_head.png"
     },
     "head_ranger": {
-      "head": "/characters/parts/cloth_head_ranger_head.png"
+      "head": "/characters/parts/cloth_mil_scout_head_head.png"
     },
     "head_volt": {
       "head": "/characters/parts/cloth_head_volt_head.png"
@@ -236,7 +236,7 @@
       "foot_right": "/characters/parts/cloth_shop_boots_foot_right.png"
     },
     "shop_helmet": {
-      "head": "/characters/parts/cloth_shop_helmet_head.png"
+      "head": "/characters/parts/cloth_mil_assault_head_head.png"
     },
     "shop_jacket": {
       "torso": "/characters/parts/cloth_shop_jacket_torso.png",

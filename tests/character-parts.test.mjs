@@ -225,8 +225,8 @@ test('headgear is a standalone transparent overlay aligned to the original head'
     equipmentIds: ['mil_assault_head'], weaponId: 'fist', className: 'character',
   }));
   assert.match(militaryHelmet, /data-character-layer="headwear"/);
-  assert.match(militaryHelmet, /src="\/characters\/parts\/cloth_shop_helmet_head\.png"/);
-  assert.doesNotMatch(militaryHelmet, /cloth_mil_assault_head_head\.png/);
+  assert.match(militaryHelmet, /src="\/characters\/parts\/cloth_mil_assault_head_head\.png"/);
+  assert.doesNotMatch(militaryHelmet, /cloth_shop_helmet_head\.png/);
 
   const capMarkup = renderToStaticMarkup(React.createElement(CharacterParts, {
     equipmentIds: ['shop_cap'], weaponId: 'fist', className: 'character',
