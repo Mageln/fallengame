@@ -25,11 +25,14 @@ export const StoreModal = ({ onClose }: { onClose: () => void }) => {
     ? SHOP_WEAPONS.map((entry) => ({ id: entry.weapon.id, name: entry.weapon.name, image: heldWeaponPreviewPath(entry.weapon.id) ?? entry.image, preview: true, price: entry.price, currencies: ['gold', 'premium'] as readonly ('gold' | 'premium')[], effect: undefined, slotLabel: undefined, description: `Урон +${entry.weapon.baseDamage} · ${entry.weapon.ammoType === 'none' ? 'ближний бой' : 'огнестрельное'} · прочность ${entry.weapon.maxDurability}`, owned: state.weapon.id === entry.weapon.id || state.storedWeapons.some((w) => w.id === entry.weapon.id), equipped: state.weapon.id === entry.weapon.id }))
     : tab === 'suit' ? SHOP_SUITS.map((entry) => ({ id: entry.item.id, name: entry.item.name, image: entry.image, price: entry.price, currencies: entry.currencies, effect: entry.effect, preview: false, slotLabel: 'КОСТЮМ', description: entry.item.id === 'suit_oni' ? 'Цельный костюм с тлеющим алым контуром и жаром из маски. Внешний вид: без бонусов к характеристикам.' : 'Цельный костюм с мерцанием углей. Внешний вид: без бонусов к характеристикам.', owned: state.inventory.some(s => s.itemId === entry.item.id) || state.equipmentIds.includes(entry.item.id), equipped: state.equipmentIds.includes(entry.item.id) }))
     : [...shopClothingEntries()].sort((a, b) => Object.keys(slotLabels).indexOf(a.slot) - Object.keys(slotLabels).indexOf(b.slot)).map((entry) => ({ id: entry.item.id, name: entry.item.name, image: entry.image, price: entry.price, currencies: entry.currencies, effect: entry.effect, preview: false, slotLabel: slotLabels[entry.slot], description: `Выносливость +${entry.item.staminaBonus} · урон +${entry.item.damageBonus} · удача +${entry.item.luckBonus}`, owned: state.inventory.some((s) => s.itemId === entry.item.id) || state.equipmentIds.includes(entry.item.id), equipped: state.equipmentIds.includes(entry.item.id) }));
-  const equip = (id: string) => {
+  const toggleEquipment = (id: string) => {
     if (tab === 'weapon') dispatch({ type: 'EQUIP_SHOP_WEAPON', weaponId: id });
     else {
       const slotIndex = state.inventory.findIndex((slot) => slot.itemId === id);
-      if (slotIndex >= 0) dispatch({ type: 'EQUIP_ITEM', slotIndex });
+      if (slotIndex >= 0) {
+        if (state.equipmentIds.includes(id)) dispatch({ type: 'UNEQUIP_ITEM', slotIndex });
+        else dispatch({ type: 'EQUIP_ITEM', slotIndex });
+      }
     }
     setActed(true);
   };
@@ -44,7 +47,11 @@ export const StoreModal = ({ onClose }: { onClose: () => void }) => {
       {acted && <p className={styles.notice} role="status"><ResourceText text={state.lastMessage} /></p>}
       <div className={styles.grid} role="tabpanel">{items.map((item) => <article className={styles.card} key={item.id}>
         <img className={item.preview ? styles.weaponPreview : item.effect && !item.id.startsWith('suit_') ? styles.animatedItem : undefined} src={item.image} alt="" /><div className={styles.info}>{item.slotLabel && <small className={styles.slotLabel}>{item.slotLabel}</small>}<h3>{item.name}</h3><p>{item.description}</p>{item.effect && <strong className={styles.premiumLabel}>✦ АНИМИРОВАННЫЙ ПРЕДМЕТ</strong>}{item.equipped && <strong className={styles.equipped}>✓ {tab === 'weapon' ? 'В РУКАХ' : 'НАДЕТО'}</strong>}</div>
-        <div className={styles.actions}>{item.owned ? (!item.equipped || tab === 'suit') && <button type="button" disabled={tab === 'weapon' && !!state.battle} onClick={() => equip(item.id)}>{tab === 'weapon' ? 'ВЗЯТЬ' : item.equipped ? 'СНЯТЬ' : 'НАДЕТЬ'}</button> : <>
+        <div className={styles.actions}>{item.owned ? (
+          item.equipped
+            ? tab !== 'weapon' && <button type="button" onClick={() => toggleEquipment(item.id)}>СНЯТЬ</button>
+            : <button type="button" disabled={tab === 'weapon' && !!state.battle} onClick={() => toggleEquipment(item.id)}>{tab === 'weapon' ? 'ВЗЯТЬ' : 'НАДЕТЬ'}</button>
+        ) : <>
           {item.currencies.includes('gold') && <button type="button" disabled={state.gold < item.price.gold || (!SHOP_FREE_MODE && tab !== 'weapon' && state.inventory.length >= 20)} onClick={() => setPurchase({ category: tab, itemId: item.id, name: item.name, currency: 'gold', cost: item.price.gold })}><ResourceIcon name="supplies" /> {item.price.gold === 0 ? 'БЕСПЛАТНО' : fmt(item.price.gold)}</button>}
           {item.currencies.includes('premium') && !(SHOP_FREE_MODE && item.price.premium === 0 && item.currencies.includes('gold')) && <button type="button" disabled={state.premiumGold < item.price.premium || (!SHOP_FREE_MODE && tab !== 'weapon' && state.inventory.length >= 20)} onClick={() => setPurchase({ category: tab, itemId: item.id, name: item.name, currency: 'premium', cost: item.price.premium })}><ResourceIcon name="premium" /> {item.price.premium === 0 ? 'БЕСПЛАТНО' : fmt(item.price.premium)}</button>}
         </>}</div>
