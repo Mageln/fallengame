@@ -28,7 +28,7 @@ export const SHOP_WEAPONS: ShopWeapon[] = [
   weapon('shop_awp', 'AWP', '🎯', 'firearm', 38, 'epic', { gold: 3500, premium: 230 }),
 ];
 const clothing = (id: string, name: string, icon: string, slot: ShopClothing['slot'], stamina: number, damage: number, luck: number, rarity: InventoryItem['rarity'], price: Price, currencies: ShopClothing['currencies'] = ['gold', 'premium'], effect?: ClothingEffect): ShopClothing => ({
-  item: { id, name, icon, rarity, staminaBonus: stamina, damageBonus: damage, luckBonus: luck, costBullets: 0 }, slot, image: id === 'shop_cap' ? '/characters/survivor-cap-v2.png' : id.startsWith('mil_') ? `/characters/clothing/${id}.png` : `/icon/shop/${id}.svg`, price: shopPrice(price), currencies: shopCurrencies(currencies), effect,
+  item: { id, name, icon, rarity, staminaBonus: stamina, damageBonus: damage, luckBonus: luck, costBullets: 0 }, slot, image: id === 'shop_cap' ? '/characters/survivor-cap-v2.png' : id.startsWith('mil_') ? `/characters/parts/shop_${id}.png` : `/icon/shop/${id}.svg`, price: shopPrice(price), currencies: shopCurrencies(currencies), effect,
 });
 export const SHOP_CLOTHING: ShopClothing[] = [
   clothing('shop_cap', 'Кепка разведчика', '🧢', 'head', 8, 0, 12, 'common', { gold: 180, premium: 15 }),

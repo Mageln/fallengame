@@ -9,9 +9,7 @@ const layerOrder = { legs: 0, feet: 1, body: 2, head: 3 } as const;
 // исходное лицо не перекрывается лицом с карточки предмета.
 const HEADWEAR_OVERLAY_PATHS: Readonly<Record<string, string>> = {
   shop_helmet: '/characters/parts/cloth_mil_assault_head_head.png',
-  mil_assault_head: '/characters/parts/cloth_mil_assault_head_head.png',
   head_ranger: '/characters/parts/cloth_mil_scout_head_head.png',
-  mil_scout_head: '/characters/parts/cloth_mil_scout_head_head.png',
 };
 
 // Цельные костюмы: один предмет скрывает обычную одежду и состоит из двух слоёв —
@@ -39,9 +37,11 @@ export const clothingVisualPath = (id: string): string => {
   if (suit) return `/characters/clothing/${id}.png`;
   const lines = Object.values(SUIT_LINES).find(linesId => linesId === id);
   if (lines) return `/characters/clothing/${id}.webp`;
+  // Очищенный полноразмерный слой одежды без чужих частей тела (для fallback).
+  if (id.startsWith('mil_')) return `/characters/parts/clean_${id}.png`;
   const headwearOverlay = HEADWEAR_OVERLAY_PATHS[id];
   if (headwearOverlay) return headwearOverlay;
-  return `/characters/clothing/${id}.${id.startsWith('mil_') ? 'png' : 'svg'}`;
+  return `/characters/clothing/${id}.svg`;
 };
 export const clothingEffect = (id: string): ClothingEffect | undefined => SHOP_CLOTHING.find(entry => entry.item.id === id)?.effect;
 export const isSuit = (id: string): boolean => SUIT_IDS.some(suit => suit === id);

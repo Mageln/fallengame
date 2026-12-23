@@ -260,8 +260,7 @@
       "cuff": "/characters/parts/cloth_mil_assault_body_cuff.png"
     },
     "mil_assault_feet": {
-      "foot_left": "/characters/parts/cloth_mil_assault_feet_foot_left.png",
-      "foot_right": "/characters/parts/cloth_mil_assault_feet_foot_right.png"
+      "foot_left": "/characters/parts/cloth_mil_assault_feet_foot_left.png"
     },
     "mil_assault_head": {
       "head": "/characters/parts/cloth_mil_assault_head_head.png"
@@ -282,8 +281,7 @@
       "cuff": "/characters/parts/cloth_mil_scout_body_cuff.png"
     },
     "mil_scout_feet": {
-      "foot_left": "/characters/parts/cloth_mil_scout_feet_foot_left.png",
-      "foot_right": "/characters/parts/cloth_mil_scout_feet_foot_right.png"
+      "foot_left": "/characters/parts/cloth_mil_scout_feet_foot_left.png"
     },
     "mil_scout_head": {
       "head": "/characters/parts/cloth_mil_scout_head_head.png"

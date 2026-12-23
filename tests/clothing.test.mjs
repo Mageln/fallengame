@@ -28,19 +28,17 @@ test('clothing catalog keeps legacy items working and sells two military sets by
   for (const entry of military) {
     assert.deepEqual(entry.currencies, ['gold', 'premium']);
     assert.equal(entry.effect, undefined);
-    const png = await readFile(`public${entry.image}`);
-    assert.equal(png.readUInt32BE(16), 402); assert.equal(png.readUInt32BE(20), 600);
-    const fallbackPath = entry.item.id === 'mil_scout_head'
-      ? '/characters/parts/cloth_mil_scout_head_head.png'
-      : entry.item.id === 'mil_assault_head'
-        ? '/characters/parts/cloth_mil_assault_head_head.png'
-        : entry.image;
-    assert.equal(clothingVisualPath(entry.item.id), fallbackPath);
+    // В магазине показывается очищенное превью только с одеждой, без частей тела.
+    assert.equal(entry.image, `/characters/parts/shop_${entry.item.id}.png`);
+    const preview = await readFile(`public${entry.image}`);
+    assert.equal(preview.readUInt32BE(16), 256); assert.equal(preview.readUInt32BE(20), 256);
+    const cleanPath = clothingVisualPath(entry.item.id);
+    assert.equal(cleanPath, `/characters/parts/clean_${entry.item.id}.png`);
+    const clean = await readFile(`public${cleanPath}`);
+    assert.equal(clean.readUInt32BE(16), 402); assert.equal(clean.readUInt32BE(20), 600);
+    assert.notEqual(cleanPath, `/characters/clothing/${entry.item.id}.png`, 'одежда не должна использовать исходную картинку с телом');
     if (entry.slot === 'head') {
-      const fallback = await readFile(`public${fallbackPath}`);
-      assert.equal(fallback.readUInt32BE(16), 402);
-      assert.equal(fallback.readUInt32BE(20), 600);
-      assert.notEqual(fallbackPath, entry.image, 'character headwear must not replace the player face with the shop portrait');
+      assert.notEqual(entry.image, `/characters/clothing/${entry.item.id}.png`);
     }
   }
   assert.ok(isLegacyClothingId('shop_cap')); assert.ok(!isLegacyClothingId('mil_scout_body'));

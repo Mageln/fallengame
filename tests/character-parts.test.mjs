@@ -253,7 +253,30 @@ test('legacy gear reuses painterly equipment art and outfit layers keep a stable
   assert.deepEqual(reversed, itemOrder, 'gear order must not depend on inventory click order');
   assert.equal(clothingLayers(['shop_armor']).some(layer => layer.part === 'forearm_right'), true);
   assert.equal(cuffLayers(['shop_armor'])[0]?.src, '/characters/parts/cloth_mil_assault_body_cuff.png');
-  assert.equal(clothingLayers(['shop_boots'])[0]?.src, '/characters/clothing/mil_scout_feet.png');
+  assert.equal(clothingLayers(['shop_boots'])[0]?.src, '/characters/parts/cloth_mil_scout_feet_foot_left.png');
+});
+
+test('cleaned military art keeps only garments and never restores foreign body parts', async () => {
+  const alphaAt = async (path, x, y) => {
+    const image = await decodeRgba(path);
+    return image.pixels[(y * image.width + x) * 4 + 3];
+  };
+  for (const item of ['mil_scout_body', 'mil_assault_body']) {
+    // Ворот открыт: чужой подбородок и шея вырезаны под базовое тело.
+    assert.equal(await alphaAt(`/characters/parts/clean_${item}.png`, 181, 110), 0, `${item}: neck`);
+    // Кисти рук по бокам не входят в слой одежды.
+    assert.equal(await alphaAt(`/characters/parts/clean_${item}.png`, 85, 310), 0, `${item}: left wrist`);
+    assert.equal(await alphaAt(`/characters/parts/clean_${item}.png`, 275, 310), 0, `${item}: right wrist`);
+  }
+  for (const item of ['mil_scout_legs', 'mil_assault_legs']) {
+    assert.equal(await alphaAt(`/characters/parts/clean_${item}.png`, 85, 320), 0, `${item}: hands`);
+    assert.equal(await alphaAt(`/characters/parts/clean_${item}.png`, 140, 430), 255, `${item}: pants`);
+  }
+  assert.equal(await alphaAt('/characters/parts/clean_mil_assault_feet.png', 401, 598), 0, 'stray boot pixel');
+  // Из кропа шлемов удалена кожа чужого лица, сам шлем остался.
+  assert.equal(await alphaAt('/characters/parts/cloth_mil_scout_head_head.png', 181, 61), 0, 'scout forehead');
+  assert.equal(await alphaAt('/characters/parts/cloth_mil_assault_head_head.png', 181, 55), 0, 'assault forehead');
+  assert.ok(await alphaAt('/characters/parts/cloth_mil_assault_head_head.png', 181, 30) > 0, 'assault helmet');
 });
 
 test('parts are drawn in the same frame as a whole sprite, so the character is not squeezed', async () => {

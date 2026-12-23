@@ -140,12 +140,6 @@ export const clothingLayers = (equipmentIds: readonly string[]): CharacterLayer[
   for (const id of orderedItems) {
     const artBase = CLOTHING_ART_BASE[id] ?? id;
     const itemParts = CLOTHING_PARTS[artBase] ?? CLOTHING_PARTS[id] ?? [];
-    if (artBase === 'mil_scout_feet' || artBase === 'mil_assault_feet') {
-      // Высокие берцы поднимаются на голень; цельный PNG закрывает зазор между
-      // штаниной и обувью, который терялся при разрезании только по стопе.
-      layers.push({ part: 'foot_left', src: `/characters/clothing/${artBase}.png`, kind: 'clothing', itemId: id });
-      continue;
-    }
     for (const part of CHARACTER_PART_ORDER) {
       if (itemParts.includes(part)) layers.push({ part, src: garmentPartPath(id, part), kind: 'clothing', itemId: id });
     }

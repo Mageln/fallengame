@@ -15,7 +15,7 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'public/characters/parts'
@@ -253,6 +253,103 @@ HEADWEAR_OVERLAY_CROPS = {
     'mil_assault_head': ((128, 0, 234, 38), (126, 18), 110),
 }
 
+# Кожа лица, попавшая в кроп шлема магазинной карточки. Координаты — в кадре 402×600.
+HEADWEAR_FACE_CUTS = {
+    'mil_scout_head': ((156, 59, 209, 64),),
+    'mil_assault_head': ((150, 52, 214, 58),),
+}
+
+# Магазинные карточки военной одежды нарисованы вместе с телом персонажа:
+# вырезаем чужой подбородок/шею (открытый ворот) и кисти рук, чтобы одежда
+# надевалась поверх базового тела, а не подменяла его детали.
+GARMENT_NECK_OPENINGS = {
+    'mil_scout_body': (
+        (155, 100), (206, 100), (205, 110), (203, 120), (198, 130),
+        (190, 136), (182, 138), (174, 135), (166, 127), (160, 116), (156, 108),
+    ),
+    'mil_assault_body': (
+        (154, 100), (205, 100), (203, 107), (201, 114), (198, 121),
+        (194, 127), (189, 131), (183, 134), (178, 134), (173, 131),
+        (168, 126), (163, 119), (159, 111), (156, 105),
+    ),
+}
+GARMENT_CENTER_X = 181
+
+
+def opaque_runs(row):
+    """Непрерывные отрезки непрозрачных пикселей в строке маски."""
+    xs = np.nonzero(row)[0]
+    if not len(xs):
+        return []
+    runs, start, prev = [], int(xs[0]), int(xs[0])
+    for x in xs[1:]:
+        x = int(x)
+        if x > prev + 1:
+            runs.append((start, prev))
+            start = x
+        prev = x
+    runs.append((start, prev))
+    return runs
+
+
+def clean_military_garment(pixels, item):
+    """Убирает из исходной картинки военной одежды чужие части тела."""
+    cleaned = pixels.copy()
+    h, w = cleaned.shape[:2]
+    polygon = GARMENT_NECK_OPENINGS.get(item)
+    if polygon:
+        cut = Image.new('L', (w, h), 0)
+        ImageDraw.Draw(cut).polygon(polygon, fill=255)
+        cleaned[np.asarray(cut) > 0] = [0, 0, 0, 0]
+        # Ниже линии рукавов оставляем только центральный торс: кисти и
+        # предплечья магазинной карточки не должны попадать в слой одежды.
+        for y in range(303, h):
+            keep = next((run for run in opaque_runs(cleaned[y, :, 3])
+                         if run[0] <= GARMENT_CENTER_X <= run[1]), None)
+            row_mask = np.zeros(w, bool)
+            if keep:
+                row_mask[keep[0]:keep[1] + 1] = True
+            cleaned[y, ~row_mask] = [0, 0, 0, 0]
+    elif item.endswith('_legs'):
+        # Брюки носятся отдельно от кистей: убираем руки по бокам карточки.
+        for y in range(300, h):
+            runs = opaque_runs(cleaned[y, :, 3])
+            row_mask = np.zeros(w, bool)
+            if y < 345:
+                for a, b in runs:
+                    if a <= GARMENT_CENTER_X <= b:
+                        row_mask[a:b + 1] = True
+            elif y < 355:
+                for a, b in runs:
+                    if b >= 109 and a <= 253:
+                        row_mask[max(a, 109):min(b, 253) + 1] = True
+            else:
+                row_mask[:] = True
+            cleaned[y, ~row_mask] = [0, 0, 0, 0]
+    elif item.endswith('_feet'):
+        # Одинокая точка за пределами силуэта на исходной карточке обуви.
+        cleaned[:, 320:] = [0, 0, 0, 0]
+    return cleaned
+
+
+def save_clean_clothing(item, pixels):
+    """Сохраняет чистую одежду в кадре и квадратное превью для магазина."""
+    image = Image.fromarray(pixels, 'RGBA')
+    image.save(OUT / f'clean_{item}.png')
+    ys, xs = np.nonzero(pixels[..., 3] > 0)
+    if not len(xs):
+        return
+    box = (max(0, int(xs.min()) - 8), max(0, int(ys.min()) - 8),
+           min(pixels.shape[1], int(xs.max()) + 9), min(pixels.shape[0], int(ys.max()) + 9))
+    crop = image.crop(box)
+    size, margin = 256, 14
+    scale = min((size - 2 * margin) / crop.width, (size - 2 * margin) / crop.height)
+    resized = crop.resize((max(1, round(crop.width * scale)), max(1, round(crop.height * scale))),
+                          Image.Resampling.LANCZOS)
+    preview = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    preview.alpha_composite(resized, ((size - resized.width) // 2, (size - resized.height) // 2))
+    preview.save(OUT / f'shop_{item}.png')
+
 
 def garment_slot(item):
     """Слот предмета по его id: одежда красит только свои детали (штаны не трогают кисти)."""
@@ -283,6 +380,12 @@ def split_garment(pixels, item, bounds, cuts):
     masks = part_masks(pixels[..., 3] if pixels[..., 3].max() else np.zeros(pixels.shape[:2]), bounds, cuts)
     pieces = {}
     slot = garment_slot(item)
+    if slot == 'feet' and item.startswith('mil_'):
+        # Высокие ботинки поднимаются выше стопы: цельный очищенный слой в кадре
+        # закрывает голень и стыкуется с брюками, не возвращая чужие ступни.
+        file_name = f'cloth_{item}_foot_left.png'
+        Image.fromarray(pixels, 'RGBA').save(OUT / file_name)
+        return {'foot_left': f'/characters/parts/{file_name}'}
     for name in SLOT_PARTS[slot]:
         mask = masks[name]
         mask = mask & (pixels[..., 3] > 0)
@@ -322,9 +425,14 @@ def split_headwear_overlay(pixels, item):
 
     overlay = Image.new('RGBA', (402, 600), (0, 0, 0, 0))
     overlay.alpha_composite(headwear, position)
+    if item in HEADWEAR_FACE_CUTS:
+        overlay_pixels = np.array(overlay)
+        for x0, y0, x1, y1 in HEADWEAR_FACE_CUTS[item]:
+            overlay_pixels[y0:y1, x0:x1] = [0, 0, 0, 0]
+        overlay = Image.fromarray(overlay_pixels, 'RGBA')
     file_name = f'cloth_{item}_head.png'
     overlay.save(OUT / file_name)
-    return {'head': f'/characters/parts/{file_name}'}
+    return {'head': f'/characters/parts/{file_name}'}, overlay
 
 
 def main():
@@ -376,11 +484,16 @@ def main():
         if item.startswith('suit_'):
             continue
         item_pixels = np.array(Image.open(path).convert('RGBA'))
-        pieces = (
-            split_headwear_overlay(item_pixels, item)
-            if item in HEADWEAR_OVERLAY_CROPS
-            else split_garment(item_pixels, item, bounds, cuts)
-        )
+        if item in HEADWEAR_OVERLAY_CROPS:
+            pieces, clean_overlay = split_headwear_overlay(item_pixels, item)
+            if item.startswith('mil_'):
+                save_clean_clothing(item, np.array(clean_overlay))
+        elif item.startswith('mil_'):
+            cleaned_pixels = clean_military_garment(item_pixels, item)
+            save_clean_clothing(item, cleaned_pixels)
+            pieces = split_garment(cleaned_pixels, item, bounds, cuts)
+        else:
+            pieces = split_garment(item_pixels, item, bounds, cuts)
         if pieces:
             clothing[item] = pieces
 
