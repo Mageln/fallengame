@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
+from weapon_poses import POSES, apply_pose
+
 ROOT = Path(__file__).resolve().parents[1]
 WEAPONS = ROOT / 'public/characters/weapons'
 OUT = ROOT / 'tools/weapon-layers'
@@ -146,7 +148,10 @@ def main() -> None:
         pixels[cut_hand, 3] = 0
         bridged = bridge_under_hand(pixels, visible, gap)
         restored += int(((bridged[..., 3] > 8) & ~visible).sum())
-        Image.fromarray(bridged, 'RGBA').save(OUT / f'{name}.png')
+        image = Image.fromarray(bridged, 'RGBA')
+        if name in POSES:
+            image = apply_pose(image, POSES[name])
+        image.save(OUT / f'{name}.png')
     print(f'слои: {len(names)} стволов + кисть, достроено {restored} px под кистью → {OUT.relative_to(ROOT)}')
 
 

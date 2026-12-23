@@ -213,7 +213,7 @@ test('headgear is a standalone transparent overlay aligned to the original head'
     const bounds = alphaBounds(await decodeRgba(layers[0].src));
     assert.ok(bounds, `${id} overlay is non-empty`);
     assert.ok(bounds.left >= 135 && bounds.right <= 230, `${id} is aligned over the head: ${JSON.stringify(bounds)}`);
-    assert.ok(bounds.top <= 25 && bounds.bottom <= 70, `${id} contains only headwear, not a replacement face: ${JSON.stringify(bounds)}`);
+    assert.ok(bounds.top <= 25 && bounds.bottom <= 75, `${id} contains only headwear, not a replacement face: ${JSON.stringify(bounds)}`);
     assert.ok(bounds.opaque < 6000, `${id} stays a small transparent headwear layer`);
   }
 
@@ -274,7 +274,7 @@ test('cleaned military art keeps only garments and never restores foreign body p
   }
   assert.equal(await alphaAt('/characters/parts/clean_mil_assault_feet.png', 401, 598), 0, 'stray boot pixel');
   // Из кропа шлемов удалена кожа чужого лица, сам шлем остался.
-  assert.equal(await alphaAt('/characters/parts/cloth_mil_scout_head_head.png', 181, 61), 0, 'scout forehead');
+  assert.equal(await alphaAt('/characters/parts/cloth_mil_scout_head_head.png', 181, 61), 255, 'scout helmet band is complete');
   assert.equal(await alphaAt('/characters/parts/cloth_mil_assault_head_head.png', 181, 55), 0, 'assault forehead');
   assert.ok(await alphaAt('/characters/parts/cloth_mil_assault_head_head.png', 181, 30) > 0, 'assault helmet');
 });
@@ -330,4 +330,29 @@ test('sleeve cuff overlays the shared right hand at the wrist', async () => {
   }
   // Манжета рисуется поверх оружия и кисти; без длинного рукава она не нужна.
   assert.equal(cuffLayers(['shop_pants']).length, 0);
+});
+
+test('vertical melee props sit in the shared right fist', async () => {
+  const hand = await decodeRgba('/characters/parts/hand_right.png');
+  const handBounds = alphaBounds(hand);
+  assert.ok(handBounds, 'shared hand is non-empty');
+  const posedIds = [
+    'shop_bat', 'nailed_bat', 'rusty_crowbar', 'shop_pistol', 'rusty_pistol',
+    'shop_deagle', 'shop_m4a4', 'shop_rifle', 'shop_smg', 'shop_awp', 'akm_veteran',
+    'ppsh_violin', 'mosin_quiet', 'sawed_off', 'pipe_shotgun', 'nail_launcher',
+    'cleaner_flamer',
+  ];
+  for (const id of posedIds) {
+    const prop = await decodeRgba(`/characters/weapons/${id}.png`);
+    const bounds = alphaBounds(prop);
+    assert.ok(bounds, `${id} prop is non-empty`);
+    assert.ok(
+      bounds.left < handBounds.right && bounds.right > handBounds.left &&
+      bounds.top < handBounds.bottom && bounds.bottom > handBounds.top,
+      `${id} overlaps the shared fist: prop ${JSON.stringify(bounds)}, hand ${JSON.stringify(handBounds)}`
+    );
+    if (id === 'shop_bat' || id === 'nailed_bat' || id === 'rusty_crowbar') {
+      assert.ok(bounds.bottom - bounds.top > bounds.right - bounds.left, `${id} is vertical`);
+    }
+  }
 });

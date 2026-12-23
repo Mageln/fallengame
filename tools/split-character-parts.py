@@ -246,18 +246,31 @@ SLOT_PARTS = {
     'feet': ('foot_left', 'foot_right'),
 }
 
-# Берём только шлем/каску из магазинных PNG, не накладывая чужое лицо.
-# (crop box, placement in the 402×600 frame, output width)
-HEADWEAR_OVERLAY_CROPS = {
-    'mil_scout_head': ((125, 0, 237, 44), (125, 19), 112),
-    'mil_assault_head': ((128, 0, 234, 38), (126, 18), 110),
-}
+# Полный шлем/каска без чужого лица и шеи. Маска выбирает только часть
+# головного убора: переднюю полосу и боковые удлинения, без центральной
+# кожи лица, волос и подбородка из исходного арта.
+def headwear_mask(item, pixels):
+    h, w = pixels.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    alpha = pixels[..., 3] > 8
+    if item == 'mil_scout_head':
+        helmet = yy <= 44
+        ear_stick = (yy <= 48) & (
+            ((xx >= 216) & (xx <= 228)) | ((xx <= 148) & (xx >= 130))
+        )
+        mask = alpha & (helmet | ear_stick)
+    else:
+        shell = yy <= 32
+        side = (yy <= 56) & ((xx <= 155) | (xx >= 208))
+        mask = alpha & (shell | side)
+    return mask
 
-# Кожа лица, попавшая в кроп шлема магазинной карточки. Координаты — в кадре 402×600.
-HEADWEAR_FACE_CUTS = {
-    'mil_scout_head': ((156, 59, 209, 64),),
-    'mil_assault_head': ((150, 52, 214, 58),),
-}
+
+def headwear_vertical_shift(item):
+    return 19 if item == 'mil_scout_head' else 18
+
+HEADWEAR_ITEMS = frozenset({'mil_scout_head', 'mil_assault_head'})
+
 
 # Магазинные карточки военной одежды нарисованы вместе с телом персонажа:
 # вырезаем чужой подбородок/шею (открытый ворот) и кисти рук, чтобы одежда
@@ -416,20 +429,14 @@ def split_garment(pixels, item, bounds, cuts):
 
 def split_headwear_overlay(pixels, item):
     """Extract the real shop helmet/cap while leaving its source face untouched."""
-    box, position, output_width = HEADWEAR_OVERLAY_CROPS[item]
     source = Image.fromarray(pixels, 'RGBA')
-    headwear = source.crop(box)
-    if headwear.width != output_width:
-        output_height = max(1, round(headwear.height * output_width / headwear.width))
-        headwear = headwear.resize((output_width, output_height), Image.Resampling.LANCZOS)
-
+    mask = headwear_mask(item, np.array(source))
+    masked = source.copy()
+    masked_pixels = np.array(masked)
+    masked_pixels[~mask] = [0, 0, 0, 0]
+    masked = Image.fromarray(masked_pixels, 'RGBA')
     overlay = Image.new('RGBA', (402, 600), (0, 0, 0, 0))
-    overlay.alpha_composite(headwear, position)
-    if item in HEADWEAR_FACE_CUTS:
-        overlay_pixels = np.array(overlay)
-        for x0, y0, x1, y1 in HEADWEAR_FACE_CUTS[item]:
-            overlay_pixels[y0:y1, x0:x1] = [0, 0, 0, 0]
-        overlay = Image.fromarray(overlay_pixels, 'RGBA')
+    overlay.alpha_composite(masked, (0, headwear_vertical_shift(item)))
     file_name = f'cloth_{item}_head.png'
     overlay.save(OUT / file_name)
     return {'head': f'/characters/parts/{file_name}'}, overlay
@@ -484,7 +491,7 @@ def main():
         if item.startswith('suit_'):
             continue
         item_pixels = np.array(Image.open(path).convert('RGBA'))
-        if item in HEADWEAR_OVERLAY_CROPS:
+        if item in HEADWEAR_ITEMS:
             pieces, clean_overlay = split_headwear_overlay(item_pixels, item)
             if item.startswith('mil_'):
                 save_clean_clothing(item, np.array(clean_overlay))
