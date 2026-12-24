@@ -1,4 +1,8 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import { characterSpritePath, heldWeaponHandPath, heldWeaponPath } from '../../game/heldWeapon';
+import { characterLayers, cuffLayers } from '../../game/characterParts';
+import type { PartImage } from './drawCharacter';
+import { clothingVisualPath, equippedClothingVisuals, hasEquippedSuit } from '../../game/clothingVisuals';
+import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo } from "react";
 import styles from "../../style/PrisonCanvas/PrisonCanvas.module.scss";
 import { PrisonCanvasProps } from "./types";
 import { useCanvas } from "./useCanvas";
@@ -7,15 +11,25 @@ import { APPEARANCES, getNextLockedRoom, resolveBackground } from "../../game/co
 import { TASKS } from "./tasks";
 import { MapRaid } from "./drawUI";
 import { FAKE_BOSSES } from "./bosses";
-import { RaidModal } from "../../panels/RaidModal";
-import { ClanModal } from "../../panels/Clan";
-import { RoomModal } from "../../panels/Room";
-import { StoreModal } from "../../panels/Store";
-import { BossFightPanel, BossHub, PremiumShop } from "../../panels/Boss";
-import { FriendsPanel } from "../../panels/Friends";
-import { NotificationsPanel } from "../NotificationsPanel";
+import { getBossArt, isEnraged } from '../../game/enemyArt';
+import type { TopUpResource } from "../../game/resourceTopUp";
+
+// Модалки грузятся по требованию, а не в стартовом бандле.
+const RaidModal = lazy(() => import("../../panels/RaidModal").then((m) => ({ default: m.RaidModal })));
+const ClanModal = lazy(() => import("../../panels/Clan").then((m) => ({ default: m.ClanModal })));
+const RoomModal = lazy(() => import("../../panels/Room").then((m) => ({ default: m.RoomModal })));
+const Arena = lazy(() => import("../../panels/Arena").then((m) => ({ default: m.Arena })));
+const CasinoModal = lazy(() => import("../../panels/Casino").then((m) => ({ default: m.CasinoModal })));
+const StoreModal = lazy(() => import("../../panels/Store").then((m) => ({ default: m.StoreModal })));
+const BossHub = lazy(() => import("../../panels/Boss").then((m) => ({ default: m.BossHub })));
+const BossFightPanel = lazy(() => import("../../panels/Boss").then((m) => ({ default: m.BossFightPanel })));
+const ResourceTopUp = lazy(() => import("../../panels/ResourceTopUp").then((m) => ({ default: m.ResourceTopUp })));
+const FriendsPanel = lazy(() => import("../../panels/Friends").then((m) => ({ default: m.FriendsPanel })));
+const NotificationsPanel = lazy(() => import("../NotificationsPanel").then((m) => ({ default: m.NotificationsPanel })));
 import { useGame } from "../../game/GameContext";
 import { GameNotification } from "../../game/types";
+import { CanvasHud } from "./CanvasHud";
+import { CanvasCharacterLayers } from "./CanvasCharacterLayers";
 
 export const FallenCanvas: React.FC<PrisonCanvasProps & {
   carLevel?: number;
@@ -61,6 +75,7 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
   onGoDistrict?: () => void;
   showMap?: boolean;
   mapRaids?: MapRaid[];
+  raidMapImage?: string;
   playerName?: string;
   avatarUrl?: string;
   lastMessage?: string;
@@ -97,11 +112,11 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
   showMap = false,
   profileData,
   onProfileClose,
-  onBattleClick,
   onRaidClick,
   onGoDistrict,
   onCloseMap,
   mapRaids = [],
+  raidMapImage = '/map/map.webp',
   playerName = 'Игрок',
   avatarUrl,
   lastMessage = '',
@@ -116,15 +131,114 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
 }) => {
   const { dispatch, state } = useGame();
   const [backgroundImage, setBackgroundImage] = useState<HTMLImageElement | null>(null);
+  const [heldWeapon, setHeldWeapon] = useState<{ id: string; image: HTMLImageElement; handImage: HTMLImageElement } | null>(null);
+  const [clothingImages, setClothingImages] = useState<HTMLImageElement[]>([]);
+  const [capImage, setCapImage] = useState<HTMLImageElement | null>(null);
   const [characterImage, setCharacterImage] = useState<HTMLImageElement | null>(null);
+  // Canvas получает тело; одежда и оружие отображаются отдельными DOM-слоями.
+  const [partLayers, setPartLayers] = useState<PartImage[]>([]);
+  const bodyPartLayers = useMemo(() => partLayers.filter(layer => layer.kind !== 'clothing'), [partLayers]);
+  // Манжета — DOM-слой поверх полноразмерного спрайта оружия.
+  const [cuffImages, setCuffImages] = useState<PartImage[]>([]);
   const [mapImage, setMapImage] = useState<HTMLImageElement | null>(null);
   const [topBarImage, setTopBarImage] = useState<HTMLImageElement | null>(null);
   // Спрайт босса для окна боя
   const [bossImage, setBossImage] = useState<HTMLImageElement | null>(null);
   const [showRoomModal, setShowRoomModal] = useState(false);
-  const [showPremiumShop, setShowPremiumShop] = useState(false);
+  const [topUpResource, setTopUpResource] = useState<TopUpResource | null>(null);
+  const [showArena, setShowArena] = useState(false);
   const [showStore, setShowStore] = useState(false);
+  const [showCasino, setShowCasino] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
+
+  useEffect(() => {
+    const image = new Image();
+    image.onload = () => setCapImage(image);
+    image.onerror = () => setCapImage(null);
+    image.src = '/characters/survivor-cap-v2.png';
+    return () => { image.onload = null; image.onerror = null; };
+  }, []);
+
+  useEffect(() => {
+    const id = state.weapon.id;
+    const path = heldWeaponPath(id);
+    const handPath = heldWeaponHandPath(id);
+    if (!path || !handPath) { setHeldWeapon(null); return; }
+
+    const image = new Image();
+    const handImage = new Image();
+    let weaponReady = false;
+    let handReady = false;
+    let cancelled = false;
+    const publishLayers = () => {
+      if (!cancelled && weaponReady && handReady) setHeldWeapon({ id, image, handImage });
+    };
+    image.onload = () => { weaponReady = true; publishLayers(); };
+    handImage.onload = () => { handReady = true; publishLayers(); };
+    const onError = () => { if (!cancelled) setHeldWeapon(null); };
+    image.onerror = onError;
+    handImage.onerror = onError;
+    image.src = path;
+    handImage.src = handPath;
+    return () => {
+      cancelled = true;
+      image.onload = null;
+      image.onerror = null;
+      handImage.onload = null;
+      handImage.onerror = null;
+    };
+  }, [state.weapon.id]);
+
+  const partsKey = characterLayers(state.equipmentIds, !heldWeaponPath(state.weapon.id))
+    .map(layer => `${layer.kind}:${layer.itemId ?? ''}:${layer.src}`).join(',');
+  useEffect(() => {
+    let cancelled = false;
+    const layers = characterLayers(state.equipmentIds, !heldWeaponPath(state.weapon.id));
+    Promise.all(layers.map(layer => new Promise<PartImage | null>(resolve => {
+      const image = new Image();
+      image.onload = () => resolve({ image, part: layer.part, kind: layer.kind, itemId: layer.itemId });
+      image.onerror = () => resolve(null);
+      image.src = layer.src;
+    }))).then(loaded => {
+      if (cancelled) return;
+      const ready = loaded.filter((layer): layer is PartImage => layer !== null);
+      // Если детали не догрузились, показываем цельный спрайт — портрет без дыр.
+      setPartLayers(ready.length === layers.length ? ready : []);
+    });
+    return () => { cancelled = true; };
+  }, [partsKey]);
+
+  const cuffKey = cuffLayers(state.equipmentIds).map(layer => `${layer.kind}:${layer.itemId ?? ''}:${layer.src}`).join(',');
+  useEffect(() => {
+    let cancelled = false;
+    const layers = cuffLayers(state.equipmentIds);
+    Promise.all(layers.map(layer => new Promise<PartImage | null>(resolve => {
+      const image = new Image();
+      image.onload = () => resolve({ image, part: layer.part, kind: layer.kind, itemId: layer.itemId });
+      image.onerror = () => resolve(null);
+      image.src = layer.src;
+    }))).then(loaded => {
+      if (cancelled) return;
+      const ready = loaded.filter((layer): layer is PartImage => layer !== null);
+      setCuffImages(ready.length === layers.length ? ready : []);
+    });
+    return () => { cancelled = true; };
+  }, [cuffKey]);
+
+  const clothingKey = equippedClothingVisuals(state.equipmentIds).join(',');
+  useEffect(() => {
+    let cancelled = false;
+    const ids = clothingKey ? clothingKey.split(',') : [];
+    setClothingImages([]);
+    Promise.all(ids.map(id => new Promise<HTMLImageElement | null>(resolve => {
+      const image = new Image();
+      image.dataset.clothingId = id;
+      image.onload = () => resolve(image);
+      image.onerror = () => resolve(null);
+      image.src = clothingVisualPath(id);
+    }))).then(images => { if (!cancelled) setClothingImages(images.filter((image): image is HTMLImageElement => image !== null)); });
+    return () => { cancelled = true; };
+  }, [clothingKey]);
 
   // "Атаковать"/"В бой" — запускает бой через reducer (state.battle)
   const handleBossAttack = useCallback(
@@ -180,25 +294,30 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
   useEffect(() => {
     const bgFile = resolveBackground(state.currentLocation, state.selectedSkins, state.unlockedRooms);
     const bgImg = new Image();
-    const charImg = new Image();
-
     bgImg.onload = () => setBackgroundImage(bgImg);
     bgImg.onerror = () => setBackgroundImage(null);
     bgImg.src = `/${bgFile}`;
+    return () => { bgImg.onload = null; bgImg.onerror = null; };
+  }, [state.currentLocation, state.selectedSkins, state.unlockedRooms]);
 
+  useEffect(() => {
+    const charImg = new Image();
     charImg.onload = () => setCharacterImage(charImg);
     charImg.onerror = () => setCharacterImage(null);
-    charImg.src = '/pers1.png';
-  }, [state.currentLocation, state.selectedSkins, state.unlockedRooms]);
+    charImg.src = characterSpritePath(state.weapon.id);
+    return () => { charImg.onload = null; charImg.onerror = null; };
+  }, [state.weapon.id]);
 
   // Загружаем карту
   useEffect(() => {
+    setMapImage(null);
     const mapImg = new Image();
     mapImg.crossOrigin = 'anonymous';
     mapImg.onload = () => setMapImage(mapImg);
     mapImg.onerror = () => setMapImage(null);
-    mapImg.src = '/map/map.jpg';
-  }, []);
+    mapImg.src = raidMapImage;
+    return () => { mapImg.onload = null; mapImg.onerror = null; };
+  }, [raidMapImage]);
 
   // Загружаем фон верхней панели
   useEffect(() => {
@@ -208,13 +327,21 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
     panelImg.src = '/upperbackground.png';
   }, []);
 
-  // Загружаем спрайт босса для окна боя
+  // Для боя района выбираем фазу по HP. Сброс и очистка обработчиков не
+  // позволяют опоздавшей загрузке первой фазы заменить уже новую картинку.
+  const canvasBattle = state.battle?.source !== 'boss' ? state.battle : null;
+  const canvasBossArt = canvasBattle ? getBossArt(canvasBattle.bossId) : null;
+  const canvasBossSrc = canvasBattle && canvasBossArt
+    ? (isEnraged(canvasBattle.bossHp, canvasBattle.bossMaxHp) ? canvasBossArt.enraged : canvasBossArt.normal) : null;
   useEffect(() => {
-    const bossImg = new Image();
-    bossImg.onload = () => setBossImage(bossImg);
-    bossImg.onerror = () => setBossImage(null);
-    bossImg.src = '/enemy/zombi1.jpg';
-  }, []);
+    setBossImage(null);
+    if (!canvasBossSrc) return;
+    const image = new Image();
+    image.onload = () => setBossImage(image);
+    image.onerror = () => setBossImage(null);
+    image.src = canvasBossSrc;
+    return () => { image.onload = null; image.onerror = null; };
+  }, [canvasBossSrc]);
 
   // Загружаем аватар пользователя
   const [avatarImage, setAvatarImage] = useState<HTMLImageElement | null>(null);
@@ -237,22 +364,15 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
     if (state.showMap) dispatch({ type: 'TOGGLE_MAP' });
   }, [onProfileClose, state.showBossModal, state.showMap, dispatch]);
 
-  // Кнопки "+" — пополнение ресурсов (тестовый вариант: +10 за клик)
-  const handleRestoreEnergy = useCallback(() => dispatch({ type: 'ADD_RESOURCE', resource: 'energy', amount: 10 }), [dispatch]);
-  const handleRestoreSpicki = useCallback(() => dispatch({ type: 'ADD_RESOURCE', resource: 'matches', amount: 10 }), [dispatch]);
-  const handleRestoreBullets = useCallback(() => dispatch({ type: 'ADD_RESOURCE', resource: 'bullets', amount: 10 }), [dispatch]);
-  const handleRestoreGold = useCallback(() => dispatch({ type: 'ADD_RESOURCE', resource: 'gold', amount: 10 }), [dispatch]);
-  const handleRestoreZhetons = useCallback(() => dispatch({ type: 'ADD_RESOURCE', resource: 'zhetons', amount: 10 }), [dispatch]);
-
-  // Кнопка fullscreen (теперь рисуется на канвасе, правее ресурсов)
-  const toggleFullscreenRef = useRef<(() => void) | null>(null);
-  const handleToggleFullscreen = useCallback(() => {
-    toggleFullscreenRef.current?.();
-  }, []);
+  // Плюс открывает выбор пакета, а не изменяет баланс сразу.
+  const closeTopUp = useCallback(() => setTopUpResource(null), []);
 
   const lockedRoomsRemain = getNextLockedRoom(state.unlockedRooms) !== null;
+  const equippedCapImage = state.equipmentIds.includes('shop_cap') && !hasEquippedSuit(state.equipmentIds) ? capImage : null;
+  const equippedWeaponImage = heldWeapon?.id === state.weapon.id ? heldWeapon.image : null;
+  const equippedWeaponHandImage = heldWeapon?.id === state.weapon.id ? heldWeapon.handImage : null;
 
-  const { canvasRef, handleCanvasClick, handleMouseMove, handleMouseLeave, handleWheel, toggleFullscreen } = useCanvas(
+  const { canvasRef, characterLayersRef, characterFrameRef, characterArtworkRef, handleCanvasClick, handleMouseMove, handleMouseLeave, handleWheel } = useCanvas(
     backgroundImage,
     characterImage,
     icons,
@@ -273,21 +393,20 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
     avatarImage,
     // Callbacks
     onGoProfile,       // onProfileClick
-    onBattleClick,     // onBattleClick
+    () => setShowArena(true), // Кнопка «Арена»
     onProfileClose,    // onBossModalClose
     onCloseMap,        // onCloseMap
     onOpenBossModal,   // onOpenBossModal
     onProfileClose,    // onCloseProfile
     handleBackToMain,  // onBackToMain — все кнопки "Назад" ведут на главную
     onGoDistrict,      // onGoDistrict — кнопка "Районы" открывает карту
-    handleRestoreEnergy,
-    handleRestoreSpicki,
-    handleRestoreBullets,
-    handleRestoreGold,
-    handleRestoreZhetons,
-    handleToggleFullscreen,
+    () => setTopUpResource('energy'),
+    () => setTopUpResource('matches'),
+    () => setTopUpResource('bullets'),
+    () => setTopUpResource('gold'),
+    () => setTopUpResource('zhetons'),
     onRaidClick,       // клик по рейду на карте районов
-    handleBossAttack,  // "Атаковать"/"В бой" в окне боссов
+    handleBossAttack, // "Атаковать"/"В бой" в окне боссов
     handleFightAttack, // "Удар" в окне боя
     handleFightLeave,  // "Отступить"/"Закрыть" в окне боя
     handleFightTechnique,
@@ -321,7 +440,6 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
     mapImage,
     topBarImage,
     bossImage,
-    false, // fullscreen
     lastMessage, // сообщение о последнем действии (показывается на карте районов)
     unreadNotifications, // бейдж непрочитанных уведомлений в верхней панели
     onNotificationsClick, // клик по колокольчику
@@ -331,24 +449,69 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
     undefined, // onSelectRoom — выбор комнаты теперь в React-модалке
     lockedRoomsRemain,
     state.premiumGold,
-    () => setShowPremiumShop(true),
-    () => setShowStore(true)
+    () => setTopUpResource('premium'),
+    () => setShowStore(true),
+    () => setShowCasino(true),
+    bodyPartLayers
   );
-
-  // Связываем ref с реальной функцией fullscreen из useCanvas
-  toggleFullscreenRef.current = toggleFullscreen;
 
   return (
     <div className={styles.canvasWrapper}>
       <canvas
         ref={canvasRef}
+        data-tutorial-canvas="true"
         className={styles.canvas}
         onClick={handleCanvasClick}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
         onWheel={handleWheel}
       />
-      
+      <CanvasCharacterLayers
+        layerRootRef={characterLayersRef}
+        frameRef={characterFrameRef}
+        artworkRef={characterArtworkRef}
+        partLayers={partLayers}
+        cuffImages={cuffImages}
+        clothingImages={clothingImages}
+        heldWeaponImage={equippedWeaponImage}
+        heldWeaponHandImage={equippedWeaponHandImage}
+        capImage={equippedCapImage}
+      />
+      <CanvasHud
+        energy={energy}
+        maxEnergy={maxEnergy}
+        matches={spicki}
+        bullets={bullets}
+        supplies={gold}
+        premiumGold={state.premiumGold}
+        tokens={zhetons}
+        level={level}
+        playerName={playerName}
+        avatarUrl={avatarUrl}
+        unreadNotifications={unreadNotifications}
+        icons={icons}
+        lockedRoomsRemain={lockedRoomsRemain}
+        isBattleOpen={Boolean(state.battle)}
+        showHomeNavigation={!showMap && !state.showBossModal && !showRoomModal}
+        onOpenProfile={() => onGoProfile?.()}
+        onTopUpEnergy={() => setTopUpResource('energy')}
+        onTopUpPremium={() => setTopUpResource('premium')}
+        onTopUpSupplies={() => setTopUpResource('gold')}
+        onTopUpBullets={() => setTopUpResource('bullets')}
+        onTopUpMatches={() => setTopUpResource('matches')}
+        onTopUpTokens={() => setTopUpResource('zhetons')}
+        onOpenNotifications={() => onNotificationsClick?.()}
+        onOpenArena={() => setShowArena(true)}
+        onOpenDistricts={() => onGoDistrict?.()}
+        onOpenBosses={() => onOpenBossModal?.()}
+        onOpenCasino={() => setShowCasino(true)}
+        onOpenStore={() => setShowStore(true)}
+        onOpenRoom={() => setShowRoomModal(true)}
+        onOpenClan={() => onGoClan?.()}
+        onOpenFriends={() => setShowFriends(true)}
+        onOpenQuests={() => onGoQuests?.()}
+      />
+      <Suspense fallback={null}>
       {/* Панель уведомлений (открывается кликом по колокольчику в верхней панели) */}
       {showNotifications && (
         <NotificationsPanel
@@ -385,14 +548,17 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
         <BossHub onClose={() => dispatch({ type: 'TOGGLE_BOSS_MODAL' })} />
       )}
       <BossFightPanel />
+      {showArena && <Arena onClose={() => setShowArena(false)} />}
+      {showCasino && <CasinoModal onClose={() => setShowCasino(false)} />}
       {showStore && <StoreModal onClose={() => setShowStore(false)} />}
-      {showPremiumShop && <PremiumShop onClose={() => setShowPremiumShop(false)} />}
+      {topUpResource && <ResourceTopUp resource={topUpResource} onClose={closeTopUp} />}
       {showFriends && <FriendsPanel onClose={() => setShowFriends(false)} />}
 
       {/* Модальное окно комнаты-убежища (в стиле клана) */}
       {showRoomModal && (
         <RoomModal onClose={() => setShowRoomModal(false)} />
       )}
+      </Suspense>
     </div>
   );
 };

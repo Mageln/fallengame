@@ -1,8 +1,11 @@
+import '../style/WeaponImages.scss';
+import { WeaponImage } from '../components/WeaponImage';
+import { ResourceIcon } from '../components/ResourceIcon';
 import { Panel, PanelHeader, Group, Button, Text, Header, Box, Cell } from '@vkontakte/vkui';
 import { Icon28ArrowLeftOutline } from '@vkontakte/icons';
 import { useRouteNavigator } from '@vkontakte/vk-mini-apps-router';
 import { useGame } from '../game/GameContext';
-import { WEAPON_DAMAGE_PER_LEVEL, WEAPON_MAX_LEVEL } from '../game/constants';
+import { UNARMED_WEAPON_ID, WEAPON_DAMAGE_PER_LEVEL, WEAPON_MAX_LEVEL } from '../game/constants';
 import { weaponRepairCost, weaponUpgradeCost, weaponUpgradeUpgradeCost } from '../game/formulas';
 
 interface Props {
@@ -23,6 +26,9 @@ export const Workshop = ({ id }: Props) => {
         Мастерская
       </PanelHeader>
       <Group header={<Header>Оружие</Header>}>
+        {state.weapon.id === UNARMED_WEAPON_ID ? (
+          <Box><Text>Оружие не экипировано. В бою доступны удары кулаком; чтобы улучшать и чинить снаряжение, возьмите оружие в магазине.</Text></Box>
+        ) : <>
         <Cell 
           subtitle={
             state.weapon.broken 
@@ -41,7 +47,7 @@ export const Workshop = ({ id }: Props) => {
                 {state.weapon.upgraded && <Text style={{ color: '#fbbf24' }}> • ⭐ МОДЕРНИЗИРОВАНО</Text>}
               </Text>
             </Box>
-            <Text style={{ fontSize: 24 }}>🔫</Text>
+            <WeaponImage weapon={state.weapon} className="workshop-weapon-image" />
           </Box>
         </Cell>
         
@@ -78,9 +84,10 @@ export const Workshop = ({ id }: Props) => {
             disabled={!state.weapon.broken}
             onClick={() => dispatch({ type: 'REPAIR_WEAPON' })}
           >
-            🔧 Починить ({repairCost} 🔥)
+            🔧 Починить ({repairCost} <ResourceIcon name="matches" />)
           </Button>
         </Box>
+        </>}
       </Group>
 
       {/* Tips */}

@@ -5,12 +5,19 @@
   "type": "module",
   "scripts": {
     "dev": "node --env-file=.env --import tsx --watch src/index.ts",
-    "build": "tsc",
+    "build": "tsc && esbuild scripts/progress-engine.ts --bundle --platform=node --format=esm --target=node18 --outfile=dist/generated/game.js",
     "test": "npm run build && node --test tests/*.test.mjs",
     "start": "node --env-file=.env dist/index.js",
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "db:start": "prisma migrate dev && prisma generate",
+    "db:psql": "node --env-file=.env scripts/psql.mjs",
+    "db:studio": "prisma studio",
+    "db:deploy": "prisma migrate deploy",
+    "db:setup": "prisma migrate deploy && prisma generate",
+    "db:status": "prisma migrate status",
+    "db:doctor": "node --env-file=.env scripts/db-doctor.mjs"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
@@ -21,6 +28,7 @@
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
     "@types/node": "^22.10.5",
+    "esbuild": "^0.28.2",
     "prisma": "^5.22.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"

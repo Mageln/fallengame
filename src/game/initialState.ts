@@ -1,11 +1,16 @@
+import { EXTRA_MAP_RAIDS } from './extraMapRaids';
+import { emptyCasino } from './casino';
+import { TUTORIAL_VERSION } from './tutorial';
 import { TUTORIAL, DAILY_QUESTS, STARTER_WEAPON, DEFAULT_STATS } from './constants';
 import { dateKey, weekKey } from './formulas';
 import { todayLocal } from './survival';
 import { GameState } from './types';
+import { emptyProfileSkills } from './profileSkills';
 
 export const createInitialState = (): GameState => ({
   appearance: 0,
   tutorialStep: 0,
+  tutorialVersion: TUTORIAL_VERSION,
   energy: 0,
   maxEnergy: 100,
   // Начальные ресурсы у всех пользователей равны 0
@@ -19,10 +24,12 @@ export const createInitialState = (): GameState => ({
   grenades: 0,
   medkits: 0,
   keys: 0,
+  bossKeys: {},
   level: 30,
   experience: 0,
   loginRewards: { lastClaimDate: null, streak: 0 },
-  profileSkills: { health: 0, fist: 0, luck: 0, block: 0 },
+  casino: emptyCasino(),
+  profileSkills: emptyProfileSkills(),
   baseStamina: 40,
   luck: 20,
   // Базовые атрибуты героя (Блок 5). Стартовые значения из DEFAULT_STATS.
@@ -30,8 +37,7 @@ export const createInitialState = (): GameState => ({
   carLevel: 1,
   currentDistrict: 'southgate',
   unlockedDistricts: ['southgate'],
-  // Полноценный стартовый ствол: раньше тут был объект без id/icon/type/ammo,
-  // из-за чего боевая математика не знала дальность, точность и боезапас.
+  // Стартовый бой — кулаками, без отдельного оружия.
   weapon: { ...STARTER_WEAPON },
   storedWeapons: [],
   equipmentIds: [],
@@ -63,6 +69,7 @@ export const createInitialState = (): GameState => ({
     active: false,
     districtId: null,
   },
+  arena: { date: '', used: 0, battle: null },
   battle: null,
   battleVisible: false,
   bossAttacks: { date: todayLocal(), entries: {} },
@@ -83,6 +90,7 @@ export const createInitialState = (): GameState => ({
   activeRaidId: null,
   notifications: [],
   showNotifications: false,
+  unlockedRaidRegions: [],
   mapRaids: [
     {
       id: 'raid_1',
@@ -196,6 +204,7 @@ export const createInitialState = (): GameState => ({
       isRunning: false,
       completed: false,
     },
+    ...EXTRA_MAP_RAIDS.map((raid) => ({ ...raid, rewards: { ...raid.rewards } })),
   ],
   currentLocation: 'location1',
   unlockedRooms: ['location1'],

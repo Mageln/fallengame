@@ -20,7 +20,11 @@
 .roster { display: grid; gap: 12px; }
 .bossCard { display: flex; align-items: center; gap: 12px; padding: 12px; background: linear-gradient(115deg, #38281e, #201e1a); border: 1px solid #665037; }
 .bossPortrait { flex: 0 0 82px; height: 82px; overflow: hidden; border: 3px solid #6b4a2f; }
-.bossPortrait img { width: 100%; height: 100%; object-fit: cover; }
+.bossPortrait img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.bossKeyIcon { width: 28px; height: 28px; vertical-align: middle; flex: 0 0 auto; }
+.keyBadges { display: flex; gap: 8px; margin-top: 7px; }
+.keyBadge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; background: #26221c; border: 1px solid #665037; }
+.bossActions { display: grid; gap: 6px; min-width: 140px; }
 .bossInfo { flex: 1; min-width: 0; }
 .bossInfo h3 { margin: 0; color: #c9a227; font-family: Stencil, Impact, sans-serif; }
 .bossInfo p { font-size: 12px; line-height: 1.4; margin: 6px 0; }
@@ -34,14 +38,19 @@
 .actions { display: flex; gap: 9px; }
 .actions button:last-child { background: #3d4a2f; border-color: #5a7a3a; }
 .fight { width: min(980px, 100%); }
-.arena { display: grid; grid-template-columns: 1fr minmax(155px, 1.2fr) 1fr; gap: 10px; align-items: center; background: linear-gradient(180deg, rgba(26,26,26,.3), rgba(74,34,25,.56)), url('/background.jpg') center/cover; padding: 15px; border: 1px solid #6b4a2f; }
+.arena { display: grid; grid-template-columns: 1fr minmax(155px, 1.2fr) 1fr; gap: 10px; align-items: center; background: linear-gradient(180deg, rgba(26,26,26,.3), rgba(74,34,25,.56)), url('/backgrounds/battle.jpg') center/cover; padding: 15px; }
+.panel.fight::before { border: 0; }
 .arena > div { min-width: 0; display: grid; justify-items: center; gap: 6px; text-align: center; }
 .arena img { width: clamp(75px, 16vw, 130px); height: clamp(78px, 16vw, 135px); object-fit: cover; border: 3px solid #6b4a2f; box-shadow: 0 0 20px #000; }
+/* Портрет героя по высоте равен арене врага: персонаж и босс в одном масштабе. */
+.playerPortrait { width: clamp(104px, 20.1vw, 191px); height: clamp(155px, 30vw, 285px); display: flex; justify-content: center; overflow: hidden; }
+/* Спрайт держит пропорции оригинала, а не квадратную обрезку портрета. */
+.characterSprite { position: relative; height: 100%; aspect-ratio: 402 / 600; }
+.arena .characterImage { display: block; width: 100%; height: 100%; object-fit: contain; border: 0; box-shadow: none; }
 .arena strong { font-size: 11px; }
 .arena progress, .arenaStatus progress { width: 100%; height: 13px; accent-color: #78a447; }
 .energyLabel { color: #ffda68; font-size: 11px; font-weight: bold; }
 .arena progress.bossEnergy { accent-color: #f1b83c; }
-.powerAttack { width: 100%; margin-top: 12px; padding: 11px; color: #fff4cc; border: 1px solid #dcae3f; background: linear-gradient(135deg, #93611a, #66301c); font-weight: bold !important; }
 .energyHint { text-align: center; color: #bfb5a3; font-size: 11px; margin: 6px 0; }
 .arenaStatus { font-size: 12px; background: rgba(25,22,18,.85); padding: 10px; border: 1px dashed #886648; }
 .timer { color: #c9a227; font-size: 22px; font-weight: bold; text-shadow: 0 0 9px #8b1a1a; }
@@ -56,41 +65,73 @@
 .results .failure { color: #e66051; }
 .results p { font-size: 12px; }
 .results button { padding: 12px 20px; }
-.battleLog { max-height: 125px; overflow-y: auto; padding: 6px 13px; background: #25221c; font-size: 12px; }
-.battleLog h3 {
-   margin: 5px 0; 
-   font: 15px Stencil, Impact, sans-serif; 
-  }
-.battleLog p {
-   margin: 3px 0; }
-.energyLabel {
-  color: #ffda68;
-  font-size: 11px;
-  font-weight: bold;
+.battleLog { min-width: 0; margin-top: 10px; padding: 6px 8px 6px 13px; border: 1px solid #6b4a2f; background: #25221c; font-size: 12px; }
+.battleLogEntries { height: clamp(70px, 18dvh, 125px); overflow-y: scroll; overflow-x: hidden; overscroll-behavior: contain; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: #b1824d #201a14; }
+.battleLogEntries::-webkit-scrollbar { width: 10px; }
+.battleLogEntries::-webkit-scrollbar-track { background: #201a14; }
+.battleLogEntries::-webkit-scrollbar-thumb { background: #b1824d; border: 2px solid #201a14; border-radius: 5px; }
+.battleLog h3 { margin: 5px 0; font: 15px Stencil, Impact, sans-serif; }
+.battleLog p { margin: 3px 0; }
+/* Вторая фаза: босс приседает, наклоняется вперёд и дрожит от злости. */
+@keyframes bossRageAwaken {
+  0% { transform: translateX(0); }
+  18% { transform: translateX(-6px); }
+  36% { transform: translateX(6px); }
+  54% { transform: translateX(-4px); }
+  72% { transform: translateX(3px); }
+  100% { transform: translateX(0); }
 }
-
-.arena progress.bossEnergy {
-  accent-color: #f1b83c;
-}
-
-.powerAttack {
-  width: 100%;
-  margin-top: 12px;
-  padding: 11px;
-  color: #fff4cc;
-  border: 1px solid #dcae3f;
-  background: linear-gradient(135deg, #93611a, #66301c);
-  font-weight: bold !important;
-}
-
-.energyHint {
-  text-align: center;
-  color: #bfb5a3;
-  font-size: 11px;
-  margin: 6px 0;
+@keyframes bossRageStance {
+  0%, 100% { transform: translateY(1%) rotate(-2.4deg) scale(1.07, .93); }
+  22% { transform: translate(-1%, 1.6%) rotate(-3.2deg) scale(1.085, .92); }
+  46% { transform: translate(1%, .8%) rotate(-1.4deg) scale(1.065, .94); }
+  68% { transform: translate(-.6%, 1.6%) rotate(-2.8deg) scale(1.08, .925); }
+  84% { transform: translate(.8%, .9%) rotate(-1.8deg) scale(1.07, .935); }
 }
 @keyframes blink { 0%, 92%, 100% { opacity: 1; } 93%, 97% { opacity: .2; } }
 @keyframes rattle { 50% { transform: translateX(2px) rotate(.3deg); } }
 @keyframes impact { from { transform: scale(1.5) translateY(9px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
-@media (max-width: 600px) { .panel { padding: 12px; } .header h2 { font-size: 18px; } .bossCard { flex-wrap: wrap; } .bossCard button { width: 100%; } .arena { grid-template-columns: 1fr 1.3fr 1fr; padding: 6px; gap: 4px; } .arena img { width: 65px; height: 72px; } .timer { font-size: 16px; } .skillGrid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .panel { padding: 12px; } .header h2 { font-size: 18px; } .bossCard { flex-wrap: wrap; } .bossActions { width: 100%; } .bossCard button { width: 100%; } .arena { grid-template-columns: 1fr 1fr; padding: 6px; gap: 4px; } .arena > div:first-child { grid-column: 1; grid-row: 1; } .arena > div:last-child { grid-column: 2; grid-row: 1; } .arenaStatus { grid-column: 1 / -1; grid-row: 2; } .arena img { width: 65px; height: 72px; } .playerPortrait { width: clamp(97px, 28.1vw, 134px); height: clamp(145px, 42vw, 200px); } .arena .characterImage { width: 100%; height: 100%; } .timer { font-size: 16px; } .skillGrid { grid-template-columns: repeat(2, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .backdrop *, .backdrop *::before { animation: none !important; transition: none !important; } }
+
+/* В бою показываем противника целиком, без обрезки и растягивания. */
+.enemyStage { display: flex; align-items: end; justify-content: center; width: 100%; height: clamp(155px, 30vw, 285px); background: radial-gradient(ellipse at bottom, rgba(193,134,79,.2), transparent 70%); }
+.enemyStage.enraged { background: radial-gradient(ellipse at bottom, rgba(30,26,22,.45), transparent 72%); animation: bossRageAwaken 420ms ease-out; }
+.enemyStage.enraged .enemyFull { transform-origin: 50% 100%; transform: translateY(1%) rotate(-2.4deg) scale(1.07, .93); animation: bossRageStance 2.2s ease-in-out infinite; }
+.arena .enemyFull { display: block; width: 100%; max-width: 220px; height: 100%; object-fit: contain; object-position: center bottom; border: 0; box-shadow: none; }
+.rageBadge { color: #ff6a44; font-weight: bold; letter-spacing: .06em; text-shadow: 0 0 10px #b22c12; }
+@media (max-width: 600px) { .enemyStage { height: clamp(145px, 42vw, 200px); } .arena .enemyFull { width: 100%; height: 100%; } }
+
+.arena .clothingOverlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; border: 0; box-shadow: none; pointer-events: none; }
+.partLayer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; border: 0; box-shadow: none; }
+
+
+/* Actual sprite motion in the React boss fight panel; repeated events restart
+   the classes on stable sprite nodes without unmounting image layers. */
+.characterSprite.playerAttack { animation: bossPlayerStrike 430ms cubic-bezier(.2,.8,.25,1); transform-origin: 72% 78%; }
+.characterSprite.playerHurt { animation: bossPlayerHit 390ms ease-out; }
+.arena .enemyActor { display: flex; align-items: end; justify-content: center; width: 100%; max-width: 220px; height: 100%; }
+.arena .enemyActor.bossAttack { animation: bossActorStrike 470ms cubic-bezier(.2,.8,.25,1); transform-origin: 20% 80%; }
+.arena .enemyActor.bossHit { animation: bossActorHit 420ms ease-out; }
+
+@keyframes bossPlayerStrike {
+  0% { transform: translateX(0) rotate(0) scale(1); }
+  32% { transform: translateX(clamp(6px, 2vw, 15px)) rotate(-4deg) scale(1.04); }
+  58% { transform: translateX(clamp(3px, 1vw, 8px)) rotate(-1deg) scale(1.015); }
+  100% { transform: translateX(0) rotate(0) scale(1); }
+}
+@keyframes bossPlayerHit {
+  0%, 100% { transform: translateX(0) scale(1); filter: none; }
+  22% { transform: translateX(-7px) scale(.98); filter: brightness(1.45) drop-shadow(0 0 7px rgba(255, 50, 35, .9)); }
+  48% { transform: translateX(4px) scale(1.01); filter: brightness(1.15); }
+}
+@keyframes bossActorStrike {
+  0%, 100% { transform: translateX(0) scale(1); }
+  32% { transform: translateX(clamp(-15px, -2vw, -6px)) scale(1.04); }
+  58% { transform: translateX(clamp(-8px, -1vw, -3px)) scale(1.015); }
+}
+@keyframes bossActorHit {
+  0%, 100% { transform: translateX(0) rotate(0) scale(1); filter: none; }
+  20% { transform: translateX(8px) rotate(2deg) scale(.98); filter: brightness(1.8) sepia(.55) saturate(2.5); }
+  44% { transform: translateX(-4px) rotate(-1deg) scale(1.01); filter: brightness(1.35) saturate(1.6); }
+}

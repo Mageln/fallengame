@@ -1,7 +1,3 @@
-// Реестр боссов игрового слоя.
-// ID совпадают с id боссов в отрисовке (src/components/FallenCanvas/bosses.ts),
-// чтобы канвас и логика говорили об одном и том же боссе.
-
 export interface BossDef {
   id: string;
   name: string;
@@ -19,7 +15,6 @@ export interface BossDef {
 }
 
 export const BOSSES: BossDef[] = [
-  // Канвасные боссы (id совпадают с FAKE_BOSSES для совместимости)
   {
     id: '1',
     name: 'Михалыч',
@@ -59,6 +54,26 @@ export const BOSSES: BossDef[] = [
     reward: { gold: 1600, bullets: 120, zhetons: 3, spirt: 1, room: 'location5' },
     minLevel: 1,
     dailyLimit: 2,
+  },
+  {
+    id: 'zombie',
+    name: 'Обычный зомби',
+    description: 'Медленный заражённый. Каждые 8 секунд наносит обычную атаку.',
+    hp: 160,
+    damage: 8,
+    reward: { gold: 250, bullets: 20, zhetons: 0, spirt: 0 },
+    minLevel: 1,
+    dailyLimit: 5,
+  },
+  {
+    id: 'zombie_brute',
+    name: 'Зомби-громила',
+    description: 'Тяжёлый заражённый. Каждые 8 секунд атакует; каждый третий удар — сильная атака с двойным уроном.',
+    hp: 600,
+    damage: 14,
+    reward: { gold: 1100, bullets: 75, zhetons: 2, spirt: 1 },
+    minLevel: 1,
+    dailyLimit: 3,
   },
   // Игровые боссы
   {

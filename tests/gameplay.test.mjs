@@ -5,8 +5,12 @@ import { createServer } from 'vite';
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false } });
 after(() => vite.close());
 
-const { createInitialState } = await vite.ssrLoadModule('/src/game/initialState.ts');
+const { createInitialState: baseInitialState } = await vite.ssrLoadModule('/src/game/initialState.ts');
+// These pre-existing combat tests start with keys to isolate their original mechanics.
+const createInitialState = () => ({ ...baseInitialState(), bossKeys: { '1': 50, '2': 50, '3': 50, '4': 50, zombie_brute: 50 } });
 const { gameReducer, hydrateState } = await vite.ssrLoadModule('/src/game/reducer.ts');
+// Пока в магазине включён бесплатный режим, покупки не списывают валюту.
+const { SHOP_FREE_MODE, SHOP_WEAPONS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
 const { roomDropChance, BOSS_COUNTER_MS, BOSS_DURATION_MS, bossAttackPrice, todayLocal, BOSS_ATTACK_CONFIG } = await vite.ssrLoadModule('/src/game/survival.ts');
 
 const act = (state, type, details = {}) => gameReducer(state, { type, ...details });
@@ -80,9 +84,10 @@ test('leaving a boss battle does not pause the boss; returning resumes it', () =
   assert.equal(state.battleVisible, true);
   assert.equal(state.battle.bossMaxHp, 250);
   state = act(state, 'BOSS_TICK', { now: start + BOSS_DURATION_MS + 1 });
-  assert.equal(state.battle.outcome, 'lost');
+  assert.equal(state.battle.outcome, 'fighting');
+  assert.equal(state.battle.playerHp, 1);
   const hp = state.battle.bossHp;
-  state = act(state, 'LEAVE_BATTLE');
+  state = act(state, 'ABANDON_BOSS');
   assert.equal(state.woundedBosses['2'], hp);
   assert.equal(state.battle, null);
 });
@@ -113,6 +118,37 @@ test('timed boss attacks reset after two hours and extra attacks cost caps', () 
   assert.equal(reset.caps, 5);
   assert.equal(reset.premiumGold, 10);
   } finally { BOSS_ATTACK_CONFIG.timedLimits = false; }
+});
+
+test('raid tasks can be completed one by one with their own energy cost', () => {
+  let state = { ...createInitialState(), energy: 100, health: 40, premiumGold: 30 };
+  state = act(state, 'START_RAID', { raidId: 'raid_1' });
+  state = act(state, 'OPEN_RAID_TASKS', { raidId: 'raid_1' });
+  const startEnergy = state.energy;
+  state = act(state, 'COMPLETE_RAID_TASK', { raidId: 'raid_1', taskId: 'medicine' });
+  assert.deepEqual(state.raidTasks.completedIds, ['medicine']);
+  assert.equal(state.energy, startEnergy - 8);
+  assert.equal(state.zhetons, 3);
+  assert.equal(state.health, 52);
+  assert.equal(state.premiumGold, 30);
+  // повторный клик по тому же заданию ничего не даёт
+  const repeat = act(state, 'COMPLETE_RAID_TASK', { raidId: 'raid_1', taskId: 'medicine' });
+  assert.deepEqual(repeat.raidTasks.completedIds, ['medicine']);
+  assert.equal(repeat.energy, startEnergy - 8);
+  assert.equal(repeat.zhetons, 3);
+  // соседнее задание выполняется отдельно и не задевает остальные
+  state = act(state, 'COMPLETE_RAID_TASK', { raidId: 'raid_1', taskId: 'barricade' });
+  assert.deepEqual(state.raidTasks.completedIds, ['medicine', 'barricade']);
+  assert.equal(state.energy, startEnergy - 14);
+  assert.equal(state.zhetons, 5);
+  assert.equal(state.raidTaskProgress[state.raidTasks.raidId].length, 2);
+  assert.equal(state.raidTasks.completedIds.includes('signal'), false);
+  // без энергии задание не выполняется
+  state = { ...state, energy: 2 };
+  const poor = act(state, 'COMPLETE_RAID_TASK', { raidId: 'raid_1', taskId: 'signal' });
+  assert.equal(poor.raidTasks.completedIds.includes('signal'), false);
+  assert.equal(poor.energy, 2);
+  assert.match(poor.lastMessage, /энергии/i);
 });
 
 test('raid awards matches, tasks award tokens and health, never donation gold', () => {
@@ -173,22 +209,54 @@ test('old saves preserve their current room and get safe new defaults', () => {
   assert.equal(act(loaded, 'CHANGE_LOCATION', { locationId: 'location4' }).currentLocation, 'location4');
 });
 
-test('boss energy charges on successful hits and powers a strong attack', () => {
+test('boss has four abilities with separate energy costs and no old skills', () => {
   let state = act(createInitialState(), 'START_BOSS_FIGHT', { bossId: '1' });
-  state = { ...state, battle: { ...state.battle, bossHp: 10000, bossMaxHp: 10000 } };
+  state = { ...state, battle: { ...state.battle, bossHp: 10000, playerHp: state.battle.playerMaxHp - 10 } };
   const now = state.battle.startedAt + 1;
-  assert.equal(state.battle.bossEnergy, 0);
-  const tooEarly = act(state, 'BOSS_POWER_ATTACK', { now });
-  assert.equal(tooEarly.battle.bossHp, state.battle.bossHp);
+  const initialHp = state.battle.bossHp;
+  for (const skillId of ['weapon', 'block', 'heal', 'hook', 'critical']) {
+    const rejected = act(state, 'BOSS_SKILL', { skillId, now });
+    assert.equal(rejected.battle.bossHp, initialHp);
+    assert.equal(rejected.battle.bossEnergy, 0);
+  }
   for (let i = 0; i < 6; i++) state = act(state, 'BOSS_SKILL', { skillId: 'jab', now: now + i });
   assert.equal(state.battle.bossEnergy, 100);
   const hp = state.battle.bossHp;
-  const total = state.battle.damageDealt;
-  state = act(state, 'BOSS_POWER_ATTACK', { now: now + 10 });
-  assert.equal(state.battle.bossEnergy, 0);
-  assert.ok(hp - state.battle.bossHp > 8);
-  assert.equal(state.battle.damageDealt - total, hp - state.battle.bossHp);
-  assert.equal(act(state, 'BOSS_POWER_ATTACK', { now: now + 11 }).battle.bossHp, state.battle.bossHp);
+  const bullets = state.bullets;
+  state = act(state, 'BOSS_SKILL', { skillId: 'weapon', now: now + 10 });
+  assert.equal(state.battle.bossEnergy, 90);
+  assert.ok(state.battle.bossHp < hp);
+  assert.equal(state.bullets, bullets);
+  state = act(state, 'BOSS_SKILL', { skillId: 'block', now: now + 11 });
+  assert.equal(state.battle.bossEnergy, 70);
+  assert.equal(state.battle.blocking, true);
+  assert.equal(act(state, 'BOSS_SKILL', { skillId: 'block', now: now + 12 }).battle.bossEnergy, 70);
+  const damagedHp = state.battle.playerHp;
+  state = act(state, 'BOSS_SKILL', { skillId: 'heal', now: now + 13 });
+  assert.equal(state.battle.bossEnergy, 20);
+  assert.equal(state.battle.playerHp, state.battle.playerMaxHp);
+  assert.ok(state.battle.playerHp > damagedHp);
+  assert.equal(state.battle.blocking, true);
+  const tick = act(state, 'BOSS_TICK', { now: state.battle.startedAt + 8000 });
+  assert.equal(tick.battle.blocking, false);
+  assert.ok(tick.battle.playerHp < state.battle.playerHp);
+  assert.equal(act(state, 'BATTLE_POWER').battle.bossHp, state.battle.bossHp);
+  assert.equal(act(state, 'BOSS_POWER_ATTACK', { now: now + 14 }).battle.bossHp, state.battle.bossHp);
+});
+
+test('boss weapon damage depends on equipped weapon, healing and block do not waste energy', () => {
+  const weapon = SHOP_WEAPONS.find(({ weapon }) => weapon.id === 'shop_bat').weapon;
+  let state = act({ ...createInitialState(), weapon }, 'START_BOSS_FIGHT', { bossId: '1' });
+  const now = state.battle.startedAt + 1;
+  state = { ...state, battle: { ...state.battle, bossHp: 10000, bossEnergy: 100, playerHp: state.battle.playerMaxHp } };
+  assert.equal(act(state, 'BOSS_SKILL', { skillId: 'heal', now }).battle.bossEnergy, 100);
+  const normal = act(state, 'BOSS_SKILL', { skillId: 'weapon', now });
+  const powerful = act({ ...state, weapon: { ...state.weapon, baseDamage: state.weapon.baseDamage + 20 } }, 'BOSS_SKILL', { skillId: 'weapon', now });
+  assert.ok(powerful.battle.bossHp < normal.battle.bossHp);
+  const broken = act({ ...state, weapon: { ...state.weapon, broken: true } }, 'BOSS_SKILL', { skillId: 'weapon', now });
+  assert.equal(broken.battle.bossEnergy, 90);
+  assert.ok(broken.battle.bossHp < state.battle.bossHp);
+  assert.ok(broken.battle.bossHp > normal.battle.bossHp);
 });
 
 test('test mode allows attacking an exhausted boss without consuming or buying attacks', () => {
@@ -202,26 +270,29 @@ test('test mode allows attacking an exhausted boss without consuming or buying a
   assert.equal(state.bossAttacks, before);
 });
 
-test('boss battles report health and weapon restrictions without consuming attacks', () => {
+test('boss fights start at full battle HP without health, medkits or a working weapon', () => {
   const initial = createInitialState();
-  const injured = { ...initial, health: 0 };
-  const noHealth = act(injured, 'START_BOSS_FIGHT', { bossId: '1' });
-  assert.equal(noHealth.battle, null);
-  assert.match(noHealth.lastMessage, /восстановите HP/i);
-  assert.deepEqual(noHealth.bossAttacks, injured.bossAttacks);
-
-  const broken = { ...initial, weapon: { ...initial.weapon, broken: true } };
-  const noWeapon = act(broken, 'START_BOSS_FIGHT', { bossId: '1' });
-  assert.equal(noWeapon.battle, null);
-  assert.match(noWeapon.lastMessage, /Оружие сломано/i);
-  assert.deepEqual(noWeapon.bossAttacks, broken.bossAttacks);
+  const injured = { ...initial, health: 0, medkits: 0, weapon: { ...initial.weapon, broken: true } };
+  let state = act(injured, 'START_BOSS_FIGHT', { bossId: '1' });
+  assert.ok(state.battle);
+  assert.equal(state.battle.playerHp, state.battle.playerMaxHp);
+  assert.equal(state.health, 0);
+  assert.equal(state.medkits, 0);
+  state = act(state, 'BOSS_TICK', { now: state.battle.startedAt + 24 * 60 * 60 * 1000 });
+  assert.equal(state.battle.outcome, 'fighting');
+  assert.equal(state.battle.playerHp, 1);
+  const before = state.battle.bossHp;
+  state = act(state, 'BOSS_SKILL', { skillId: 'jab', now: state.battle.lastCounterAt + 1 });
+  assert.ok(state.battle.bossHp < before);
+  assert.equal(state.health, 0);
 });
 
-test('finished hidden boss battle can be reopened and closed before another attack', () => {
+test('finished hidden boss victory can be reopened and claimed', () => {
   let state = act(createInitialState(), 'START_BOSS_FIGHT', { bossId: '1' });
   state = act(state, 'LEAVE_BATTLE');
-  state = act(state, 'BOSS_TICK', { now: state.battle.endsAt + 1 });
-  assert.equal(state.battle.outcome, 'lost');
+  state = { ...state, battle: { ...state.battle, bossHp: 1 } };
+  state = act(state, 'BOSS_SKILL', { skillId: 'jab', now: state.battle.startedAt + 1 });
+  assert.equal(state.battle.outcome, 'won');
   assert.equal(state.battleVisible, false);
   state = act(state, 'OPEN_BATTLE');
   assert.equal(state.battleVisible, true);
@@ -262,25 +333,53 @@ test('raid loot awards experience once and older saves start with zero', () => {
   assert.equal(act(state, 'RAID_LOOT').experience, 20);
 });
 
-test('profile skills migrate, charge bullets and respect limits and active battles', () => {
+test('profile abilities preserve legacy levels, charge bullets and respect limits and active battles', async () => {
+  const { SKILL_DEFS } = await vite.ssrLoadModule('/src/game/profileSkills.ts');
+  assert.deepEqual(SKILL_DEFS.map((skill) => skill.id), ['fist', 'weapon', 'block', 'heal']);
   const old = createInitialState();
   delete old.profileSkills;
-  assert.deepEqual(hydrateState(old).profileSkills, { health: 0, fist: 0, luck: 0, block: 0 });
-  let state = { ...createInitialState(), bullets: 500 };
-  state = act(state, 'UPGRADE_PROFILE_SKILL', { skillId: 'health' });
+  assert.deepEqual(hydrateState(old).profileSkills, { fist: 0, weapon: 0, block: 0, heal: 0, health: 0, luck: 0 });
+  const legacy = { ...createInitialState(), bullets: 500, maxHealth: 120, health: 110,
+    profileSkills: { health: 2, fist: 3, luck: 4, block: 1 } };
+  const loaded = hydrateState(legacy);
+  assert.deepEqual(loaded.profileSkills, { fist: 3, weapon: 0, block: 1, heal: 0, health: 2, luck: 4 });
+  assert.equal(loaded.health, 110);
+  assert.equal(loaded.maxHealth, 120);
+  let state = act(loaded, 'UPGRADE_PROFILE_SKILL', { skillId: 'weapon' });
   assert.equal(state.bullets, 450);
-  assert.equal(state.health, 110);
-  assert.equal(state.maxHealth, 110);
-  assert.equal(state.profileSkills.health, 1);
-  assert.equal(hydrateState(state).maxHealth, 110);
+  assert.equal(state.profileSkills.weapon, 1);
+  assert.equal(state.maxHealth, 120);
+  state = act(state, 'UPGRADE_PROFILE_SKILL', { skillId: 'weapon' });
+  assert.equal(state.bullets, 350);
+  assert.equal(state.profileSkills.weapon, 2);
   const started = act(state, 'START_BOSS_FIGHT', { bossId: '1' });
-  assert.equal(started.battle.playerHp, 110);
-  assert.equal(act(started, 'UPGRADE_PROFILE_SKILL', { skillId: 'health' }).bullets, 450);
-  const poor = act({ ...state, bullets: 0 }, 'UPGRADE_PROFILE_SKILL', { skillId: 'health' });
-  assert.equal(poor.profileSkills.health, 1);
-  const maxed = act({ ...state, profileSkills: { ...state.profileSkills, health: 10 } }, 'UPGRADE_PROFILE_SKILL', { skillId: 'health' });
-  assert.equal(maxed.bullets, 450);
-  assert.equal(act(state, 'UPGRADE_PROFILE_SKILL', { skillId: 'invalid' }), state);
+  assert.equal(act(started, 'UPGRADE_PROFILE_SKILL', { skillId: 'heal' }).bullets, 350);
+  const poor = act({ ...state, bullets: 0 }, 'UPGRADE_PROFILE_SKILL', { skillId: 'heal' });
+  assert.equal(poor.profileSkills.heal, 0);
+  const maxed = act({ ...state, profileSkills: { ...state.profileSkills, heal: 10 } }, 'UPGRADE_PROFILE_SKILL', { skillId: 'heal' });
+  assert.equal(maxed.bullets, 350);
+  assert.equal(act(state, 'UPGRADE_PROFILE_SKILL', { skillId: 'health' }), state);
+  assert.equal(act(state, 'UPGRADE_PROFILE_SKILL', { skillId: 'luck' }), state);
+});
+
+test('weapon and healing upgrades affect only their matching boss abilities', () => {
+  const initial = createInitialState();
+  let started = act(initial, 'START_BOSS_FIGHT', { bossId: '2' });
+  started = { ...started, battle: { ...started.battle, bossHp: 10000, bossEnergy: 100, playerHp: 30 } };
+  const now = started.battle.startedAt + 1;
+  const weapon = (state) => act(state, 'BOSS_SKILL', { skillId: 'weapon', now });
+  const heal = (state) => act(state, 'BOSS_SKILL', { skillId: 'heal', now });
+  const trained = { ...started, profileSkills: { ...started.profileSkills, weapon: 5, heal: 5 } };
+  assert.ok(weapon(trained).battle.lastHit.damage > weapon(started).battle.lastHit.damage);
+  const jab = (state) => act(state, 'BOSS_SKILL', { skillId: 'jab', now });
+  assert.equal(jab(trained).battle.lastHit.damage, jab(started).battle.lastHit.damage);
+  assert.equal(heal({ ...started, profileSkills: { ...started.profileSkills, weapon: 5 } }).battle.playerHp, heal(started).battle.playerHp);
+  assert.equal(heal(trained).battle.playerHp - heal(started).battle.playerHp, 25);
+  assert.equal(weapon(trained).battle.bossEnergy, 90);
+  assert.equal(heal(trained).battle.bossEnergy, 50);
+  assert.equal(heal(trained).medkits, started.medkits);
+  const maxedHeal = heal({ ...trained, battle: { ...trained.battle, playerHp: trained.battle.playerMaxHp - 1 } });
+  assert.equal(maxedHeal.battle.playerHp, maxedHeal.battle.playerMaxHp);
 });
 
 test('fist skill increases unarmed boss damage and luck can cause critical hits', () => {
@@ -314,43 +413,50 @@ test('block skill improves active block only in both combat systems', async () =
   assert.ok(better.battle.playerHp > base.battle.playerHp);
 });
 
-test('shop purchases charge chosen currency once, preserve weapons on swap and migrate old saves', () => {
+test('shop purchases charge chosen currency once and preserve weapons on swap', () => {
   const old = createInitialState(); delete old.storedWeapons;
   assert.deepEqual(hydrateState(old).storedWeapons, []);
   let state = { ...createInitialState(), gold: 1000, premiumGold: 100 };
   const denied = act({ ...state, gold: 0 }, 'BUY_SHOP_ITEM', { category: 'weapon', itemId: 'shop_bat', currency: 'gold' });
-  assert.equal(denied.storedWeapons.length, 0);
+  // Витрина бесплатная — отказ по нехватке золота возможен только в платном режиме.
+  assert.equal(denied.storedWeapons.length, SHOP_FREE_MODE ? 1 : 0);
   state = act(state, 'BUY_SHOP_ITEM', { category: 'weapon', itemId: 'shop_bat', currency: 'gold' });
-  assert.equal(state.gold, 500);
+  assert.equal(state.gold, SHOP_FREE_MODE ? 1000 : 500);
   assert.equal(state.storedWeapons[0].id, 'shop_bat');
   const duplicate = act(state, 'BUY_SHOP_ITEM', { category: 'weapon', itemId: 'shop_bat', currency: 'premium' });
   assert.equal(duplicate.premiumGold, 100);
   state = act(state, 'EQUIP_SHOP_WEAPON', { weaponId: 'shop_bat' });
   assert.equal(state.weapon.id, 'shop_bat');
   state = { ...state, weapon: { ...state.weapon, durability: 37, level: 2 } };
-  state = act(state, 'EQUIP_SHOP_WEAPON', { weaponId: 'rusty_pistol' });
+  state = act(state, 'EQUIP_SHOP_WEAPON', { weaponId: 'rusty_crowbar' });
   state = act(hydrateState(state), 'EQUIP_SHOP_WEAPON', { weaponId: 'shop_bat' });
   assert.equal(state.weapon.durability, 37);
   assert.equal(state.weapon.level, 2);
   const battle = act(state, 'START_BOSS_FIGHT', { bossId: '2' });
-  assert.equal(act(battle, 'EQUIP_SHOP_WEAPON', { weaponId: 'rusty_pistol' }).weapon.id, 'shop_bat');
+  assert.equal(act(battle, 'EQUIP_SHOP_WEAPON', { weaponId: 'rusty_crowbar' }).weapon.id, 'shop_bat');
+  assert.equal(act(state, 'BUY_SHOP_ITEM', { category: 'weapon', itemId: 'shop_knuckles', currency: 'gold' }), state);
   assert.equal(act(state, 'BUY_SHOP_ITEM', { category: 'weapon', itemId: 'shop_rifle', currency: 'other' }), state);
 });
 
-test('clothes are purchasable with premium, equip bonuses and replace same slot', async () => {
+test('military clothes are purchasable with premium, equip bonuses and replace same slot', async () => {
   const { totalStamina } = await vite.ssrLoadModule('/src/game/formulas.ts');
-  let state = { ...createInitialState(), gold: 1000, premiumGold: 100 };
-  state = act(state, 'BUY_SHOP_ITEM', { category: 'clothing', itemId: 'shop_cap', currency: 'premium' });
-  assert.equal(state.premiumGold, 85);
+  let state = { ...createInitialState(), gold: 5000, premiumGold: 100 };
+  state = act(state, 'BUY_SHOP_ITEM', { category: 'clothing', itemId: 'mil_scout_head', currency: 'premium' });
+  assert.equal(state.premiumGold, SHOP_FREE_MODE ? 100 : 30);
   state = act(state, 'EQUIP_ITEM', { slotIndex: 0 });
+  assert.deepEqual(state.equipmentIds, ['mil_scout_head']);
+  assert.equal(state.inventory[0].equipped, true);
   assert.equal(totalStamina(state), totalStamina(createInitialState()) + 8);
-  state = act(state, 'BUY_SHOP_ITEM', { category: 'clothing', itemId: 'shop_helmet', currency: 'gold' });
+  state = act(state, 'BUY_SHOP_ITEM', { category: 'clothing', itemId: 'mil_assault_head', currency: 'gold' });
   state = act(state, 'EQUIP_ITEM', { slotIndex: 1 });
-  assert.deepEqual(state.equipmentIds, ['shop_helmet']);
+  assert.deepEqual(state.equipmentIds, ['mil_assault_head']);
   assert.equal(state.inventory[0].equipped, false);
-  assert.equal(totalStamina(state), totalStamina(createInitialState()) + 20);
+  assert.equal(totalStamina(state), totalStamina(createInitialState()) + 14);
   const full = { ...state, inventory: Array.from({ length: 20 }, () => ({ itemId: 'scrap_metal', equipped: false })) };
-  assert.equal(act(full, 'BUY_SHOP_ITEM', { category: 'clothing', itemId: 'shop_jacket', currency: 'gold' }).gold, full.gold);
+  const overflow = act(full, 'BUY_SHOP_ITEM', { category: 'clothing', itemId: 'mil_scout_body', currency: 'gold' });
+  // Бесплатный режим не упирается в лимит рюкзака, платный — по-прежнему блокирует покупку.
+  assert.equal(overflow.gold, full.gold);
+  assert.equal(overflow.inventory.length > full.inventory.length, SHOP_FREE_MODE);
 });
 
 test('shop weapons improve boss arena damage', () => {
@@ -358,8 +464,10 @@ test('shop weapons improve boss arena damage', () => {
   state = act(state, 'BUY_SHOP_ITEM', { category: 'weapon', itemId: 'shop_bat', currency: 'gold' });
   const baseline = act(state, 'START_BOSS_FIGHT', { bossId: '2' });
   const upgraded = act(act(state, 'EQUIP_SHOP_WEAPON', { weaponId: 'shop_bat' }), 'START_BOSS_FIGHT', { bossId: '2' });
-  const normal = act(baseline, 'BOSS_SKILL', { skillId: 'jab', now: baseline.battle.startedAt + 1 });
-  const better = act(upgraded, 'BOSS_SKILL', { skillId: 'jab', now: upgraded.battle.startedAt + 1 });
+  const chargedBaseline = act(baseline, 'BOSS_SKILL', { skillId: 'jab', now: baseline.battle.startedAt + 1 });
+  const chargedUpgraded = act(upgraded, 'BOSS_SKILL', { skillId: 'jab', now: upgraded.battle.startedAt + 1 });
+  const normal = act(chargedBaseline, 'BOSS_SKILL', { skillId: 'weapon', now: baseline.battle.startedAt + 2 });
+  const better = act(chargedUpgraded, 'BOSS_SKILL', { skillId: 'weapon', now: upgraded.battle.startedAt + 2 });
   assert.ok(better.battle.lastHit.damage > normal.battle.lastHit.damage);
 });
 
@@ -474,12 +582,12 @@ test('existing profile upgrades and skill levels survive loading and level upgra
   assert.equal(loaded.level, 32);
   assert.equal(loaded.baseStamina, 55);
   assert.equal(loaded.luck, 65);
-  assert.deepEqual(loaded.profileSkills, saved.profileSkills);
+  assert.deepEqual(loaded.profileSkills, { ...saved.profileSkills, weapon: 0, heal: 0 });
   const upgraded = act(loaded, 'UPGRADE_LEVEL');
   assert.equal(upgraded.level, 33);
   assert.equal(upgraded.baseStamina, 55);
   assert.equal(upgraded.luck, 65);
-  assert.deepEqual(upgraded.profileSkills, saved.profileSkills);
+  assert.deepEqual(upgraded.profileSkills, loaded.profileSkills);
   assert.equal(upgraded.bullets, 1000 - (40 + 32 * 15));
 });
 
@@ -499,6 +607,7 @@ test('seven-day login rewards can be claimed once per local day and cycle after 
       assert.equal(state.matches, before.matches + LOGIN_REWARDS[i].matches);
       assert.equal(state.medkits, before.medkits + LOGIN_REWARDS[i].medkits);
       assert.equal(state.premiumGold, before.premiumGold);
+      assert.equal(state.storedWeapons.filter(w => w.id === 'rusty_pistol').length, i === 6 ? 1 : 0);
       const again = act(state, 'CLAIM_LOGIN_REWARD');
       assert.equal(again.bullets, state.bullets);
       assert.equal(again.gold, state.gold);
@@ -527,4 +636,112 @@ test('login rewards restart after a missed day and reject backwards dates', asyn
   const old = createInitialState();
   delete old.loginRewards;
   assert.deepEqual(hydrateState(old).loginRewards, { streak: 0, lastClaimDate: null });
+});
+
+test('boss damage history keeps recent entries within a bounded log', () => {
+  let state = act(createInitialState(), 'START_BOSS_FIGHT', { bossId: '1' });
+  state = { ...state, battle: { ...state.battle, bossHp: 100000 } };
+  const now = state.battle.startedAt + 1;
+  for (let i = 0; i < 205; i++) state = act(state, 'BOSS_SKILL', { skillId: 'jab', now: now + i });
+  assert.equal(state.battle.log.length, 200);
+  assert.ok(state.battle.log.every((line) => line.includes('Удар кулаком')));
+  const defeated = act({ ...state, battle: { ...state.battle, bossHp: 1 } }, 'BOSS_SKILL', { skillId: 'jab', now: now + 205 });
+  assert.equal(defeated.battle.outcome, 'won');
+  assert.equal(defeated.battle.log.length, 200);
+  assert.match(defeated.battle.log.at(-1), /повержен/);
+});
+
+test('military headgear replaces same slot, survives loading and blocks duplicates', () => {
+  let state = { ...createInitialState(), gold: 5000 };
+  const denied = act({ ...state, gold: 0 }, 'BUY_SHOP_ITEM', { category: 'clothing', itemId: 'mil_scout_head', currency: 'gold' });
+  assert.ok(!denied.equipmentIds.includes('mil_scout_head'));
+  state = act(state, 'BUY_SHOP_ITEM', { category: 'clothing', itemId: 'mil_scout_head', currency: 'gold' });
+  state = act(state, 'EQUIP_ITEM', { slotIndex: 0 });
+  assert.ok(state.equipmentIds.includes('mil_scout_head'));
+  state = act(state, 'BUY_SHOP_ITEM', { category: 'clothing', itemId: 'mil_assault_head', currency: 'gold' });
+  assert.equal(state.gold, SHOP_FREE_MODE ? 5000 : 5000 - 900 - 1800);
+  state = act(state, 'EQUIP_ITEM', { slotIndex: 1 });
+  assert.deepEqual(state.equipmentIds, ['mil_assault_head']);
+  assert.equal(state.inventory[0].equipped, false);
+  assert.equal(state.inventory[1].equipped, true);
+  state = hydrateState(JSON.parse(JSON.stringify(state)));
+  assert.ok(state.equipmentIds.includes('mil_assault_head'));
+  state = act(state, 'UNEQUIP_ITEM', { slotIndex: 1 });
+  assert.ok(!state.equipmentIds.includes('mil_assault_head'));
+  state = act(state, 'EQUIP_ITEM', { slotIndex: 1 });
+  assert.ok(state.equipmentIds.includes('mil_assault_head'));
+  const duplicate = act(state, 'BUY_SHOP_ITEM', { category: 'clothing', itemId: 'mil_assault_head', currency: 'gold' });
+  assert.equal(duplicate.gold, state.gold);
+});
+
+test('district boss battle needs no health, medkits or working weapon and has no knockout or turn limit', () => {
+  const initial = { ...createInitialState(), health: 0, medkits: 0, weapon: { ...createInitialState().weapon, broken: true } };
+  let state = act(initial, 'START_BOSS', { districtId: 'southgate' });
+  assert.equal(state.battle.source, 'district');
+  assert.equal(state.battle.playerHp, state.battle.playerMaxHp);
+  state = { ...state, battle: { ...state.battle, playerHp: 1, turn: 99, bossHp: 5000, bossMaxHp: 5000 } };
+  state = act(state, 'BATTLE_HEAL');
+  assert.ok(state.battle);
+  assert.equal(state.battle.outcome, 'fighting');
+  assert.ok(state.battle.playerHp >= 1);
+  assert.equal(state.battle.turn, 100);
+  assert.equal(state.health, 0);
+  assert.equal(state.medkits, 0);
+  state = { ...state, battle: { ...state.battle, playerHp: 1, statuses: { ...state.battle.statuses, poisonTurns: 1, poisonDamage: 1000 } } };
+  state = act(state, 'BATTLE_ATTACK', { technique: false });
+  assert.ok(state.battle);
+  assert.equal(state.battle.outcome, 'fighting');
+  assert.ok(state.battle.playerHp >= 1);
+});
+
+
+test('new players start with fists and hydration does not migrate retired or legacy weapons', async () => {
+  const { getWeapon, UNARMED_WEAPON_ID } = await vite.ssrLoadModule('/src/game/constants.ts');
+  const { wearWeapon } = await vite.ssrLoadModule('/src/game/battleEngine.ts');
+  const fresh = createInitialState();
+  assert.equal(fresh.weapon.id, UNARMED_WEAPON_ID);
+  assert.equal(fresh.weapon.name, 'Кулак');
+  assert.equal(fresh.weapon.baseDamage, 0);
+  assert.equal(getWeapon(UNARMED_WEAPON_ID), undefined);
+  assert.ok(!SHOP_WEAPONS.some(({ weapon }) => weapon.id === UNARMED_WEAPON_ID));
+  assert.deepEqual(wearWeapon(fresh, 100), { state: fresh, broke: false });
+  const purchasedWeapon = SHOP_WEAPONS.find(({ weapon }) => weapon.id === 'shop_bat').weapon;
+  const armed = act({ ...fresh, storedWeapons: [purchasedWeapon] }, 'EQUIP_SHOP_WEAPON', { weaponId: 'shop_bat' });
+  assert.equal(armed.weapon.id, 'shop_bat');
+  assert.ok(!armed.storedWeapons.some((weapon) => weapon.id === UNARMED_WEAPON_ID));
+  assert.equal(act({ ...fresh, bullets: 1000 }, 'UPGRADE_WEAPON').weapon.level, 0);
+
+  const retiredKnuckles = { ...fresh.weapon, id: 'shop_knuckles', name: 'Кастет выжившего', baseDamage: 8, level: 4, durability: 23 };
+  const hydratedKnuckles = hydrateState({ ...fresh, weapon: retiredKnuckles });
+  assert.equal(hydratedKnuckles.weapon.id, 'shop_knuckles');
+  assert.equal(hydratedKnuckles.weapon.level, 4);
+  assert.equal(hydratedKnuckles.weapon.durability, 23);
+  const actionState = act({ ...fresh, weapon: retiredKnuckles }, 'TOGGLE_MAP');
+  assert.equal(actionState.weapon.id, 'shop_knuckles');
+
+  const storedKnuckles = hydrateState({ ...fresh, weapon: { ...fresh.weapon, id: 'shop_bat' }, storedWeapons: [retiredKnuckles] });
+  assert.deepEqual(storedKnuckles.storedWeapons.map((weapon) => weapon.id), ['shop_knuckles']);
+  assert.equal(storedKnuckles.storedWeapons[0].durability, 23);
+
+  const oldPistol = { ...getWeapon('rusty_pistol'), level: 3, durability: 17 };
+  const oldSave = hydrateState({ ...fresh, weapon: oldPistol, storedWeapons: [] });
+  assert.equal(oldSave.weapon.id, 'rusty_pistol');
+  assert.equal(oldSave.weapon.level, 3);
+  assert.equal(oldSave.weapon.durability, 17);
+
+  const oldMarkerSave = hydrateState({ ...fresh, weapon: oldPistol, rustyPistolRewardVersion: 0 });
+  assert.equal(oldMarkerSave.weapon.id, 'rusty_pistol');
+  assert.equal(oldMarkerSave.rustyPistolRewardVersion, 0);
+});
+
+test('the seventh login reward grants one rusty pistol and persists after reload', async () => {
+  const initial = createInitialState();
+  let earned = { ...initial, loginRewards: { lastClaimDate: todayLocal(Date.now() - 86400000), streak: 6 } };
+  earned = act(earned, 'CLAIM_LOGIN_REWARD');
+  assert.equal(earned.storedWeapons.filter((weapon) => weapon.id === 'rusty_pistol').length, 1);
+  earned = hydrateState(earned);
+  assert.equal(earned.storedWeapons.filter((weapon) => weapon.id === 'rusty_pistol').length, 1);
+  earned = { ...earned, loginRewards: { lastClaimDate: todayLocal(Date.now() - 86400000), streak: 6 } };
+  earned = act(earned, 'CLAIM_LOGIN_REWARD');
+  assert.equal(earned.storedWeapons.filter((weapon) => weapon.id === 'rusty_pistol').length, 1);
 });

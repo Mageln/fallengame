@@ -1,6 +1,5 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
-import legacy from '@vitejs/plugin-legacy';
 
 function handleModuleDirectivesPlugin() {
   return {
@@ -14,25 +13,64 @@ function handleModuleDirectivesPlugin() {
   };
 }
 
-/**
- * Some chunks may be large.
- * This will not affect the loading speed of the site.
- * We collect several versions of scripts that are applied depending on the browser version.
- * This is done so that your code runs equally well on the site and in the odr.
- * The details are here: https://dev.vk.ru/mini-apps/development/on-demand-resources.
- */
-export default defineConfig({
-  base: './',
+// Avoid browser cache read failures when Vite revalidates stale local assets.
+// This plugin only runs in dev: requests always receive a fresh response body.
+function disableDevCacheValidatorsPlugin() {
+  return {
+    name: 'disable-dev-cache-validators',
+    apply: 'serve' as const,
+    configureServer(server: ViteDevServer) {
+      server.middlewares.use((request, _response, next) => {
+        if (!request.url?.startsWith('/api/')) {
+          delete request.headers['if-none-match'];
+          delete request.headers['if-modified-since'];
+        }
+        next();
+      });
+    },
+  };
+}
 
-  plugins: [
-    react(),
-    handleModuleDirectivesPlugin(),
-    legacy({
-      targets: ['defaults', 'not IE 11'],
-    }),
-  ],
+export default defineConfig(({ mode }) => {
+  const proxyTarget = loadEnv(mode, process.cwd(), '').BACKEND_PROXY_TARGET;
+  const proxy = proxyTarget
+    ? {
+        '/api/progress': { target: proxyTarget, changeOrigin: true },
+        '/api/moderation': { target: proxyTarget, changeOrigin: true },
+        '/api/leaderboards': { target: proxyTarget, changeOrigin: true },
+        '/api/shop': { target: proxyTarget, changeOrigin: true },
+      }
+    : undefined;
 
-  build: {
-    outDir: 'build',
-  },
+  return {
+    server: {
+      allowedHosts: ['.e2b.app'],
+      headers: { 'Cache-Control': 'no-store' },
+      ...(proxy ? { proxy } : {}),
+    },
+    base: './',
+    plugins: [
+      react(),
+      handleModuleDirectivesPlugin(),
+      disableDevCacheValidatorsPlugin(),
+    ],
+    build: {
+      outDir: 'build',
+      target: 'es2020',
+      minify: 'esbuild',
+      sourcemap: false,
+      cssCodeSplit: true,
+      chunkSizeWarningLimit: 600,
+      reportCompressedSize: false,
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            'vendor-react': ['react', 'react-dom'],
+            'vendor-vkui': ['@vkontakte/vkui', '@vkontakte/icons'],
+            'vendor-vk': ['@vkontakte/vk-bridge', '@vkontakte/vk-bridge-react', '@vkontakte/vk-mini-apps-router'],
+          },
+        },
+      },
+    },
+  };
 });

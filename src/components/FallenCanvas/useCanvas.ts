@@ -1,9 +1,14 @@
+import { tutorialCarouselOffset } from './tutorialTargets';
+import type { TutorialCanvas } from './tutorialTargets';
+import { canvasButtonAtPoint } from './canvasCursor';
 import { useRef, useEffect, useCallback } from 'react';
 import type { BattleState } from '../../game/types';
 import { GameIcons, Task } from './types';
 import { drawBackground } from './drawBackground';
-import { drawCharacter, getCharacterPosition } from './drawCharacter';
-import { getVisibleBounds } from './iconBounds';
+import { drawCharacter, getCharacterPosition, getCharacterVisibleBounds, getHeldWeaponPosition } from './drawCharacter';
+import type { PartImage } from './drawCharacter';
+import { getFightPlayerPose } from './fightPlayerPose';
+import { fightAnim } from './fightAnimation';
 import { updateParticles, drawParticles } from './particles';
 import { drawUI, ButtonPosition, ProfileData, UIFlags, BossData, MapRaid, RIGHT_PANEL_MAX_OFFSET, HoverAnim, BOSS_VISIBLE } from './drawUI';
 
@@ -41,7 +46,6 @@ export const useCanvas = (
   onRestoreBullets?: () => void,
   onRestoreGold?: () => void,
   onRestoreZhetons?: () => void,
-  onToggleFullscreen?: () => void,
   // Клик по рейду на карте (id рейда передаётся аргументом)
   onMapRaidClick?: (raidId: string) => void,
   // Атака босса из окна боссов (id босса)
@@ -80,7 +84,6 @@ export const useCanvas = (
   mapImage: HTMLImageElement | null = null,
   topBarImage: HTMLImageElement | null = null,
   bossImage: HTMLImageElement | null = null,
-  fullscreen: boolean = false,
   mapMessage: string = '',
   unreadNotifications: number = 0,
   onNotificationsClick?: () => void,
@@ -91,9 +94,14 @@ export const useCanvas = (
   lockedRoomsRemain: boolean = false,
   premiumGold: number = 0,
   onDonationClick?: () => void,
-  onGoCloth?: () => void
+  onGoCloth?: () => void,
+  onGoKazino?: () => void,
+  bodyParts: PartImage[] = []
 ) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const characterLayersRef = useRef<HTMLDivElement>(null);
+  const characterFrameRef = useRef<HTMLDivElement>(null);
+  const characterArtworkRef = useRef<HTMLDivElement>(null);
   const hoveredRef = useRef({ x: 0, y: 0 });
   const buttonPositionsRef = useRef<ButtonPosition[]>([]);
   const needsRenderRef = useRef(true);
@@ -129,7 +137,6 @@ export const useCanvas = (
     onRestoreBullets,
     onRestoreGold,
     onRestoreZhetons,
-    onToggleFullscreen,
     onMapRaidClick,
     onBossAttack,
     onFightAttack,
@@ -156,6 +163,7 @@ export const useCanvas = (
     onNotificationsClick,
     onDonationClick,
     onGoCloth,
+    onGoKazino,
   });
 
   // Обновляем ref callback'ов при каждом изменении
@@ -174,8 +182,7 @@ export const useCanvas = (
       onRestoreBullets,
       onRestoreGold,
       onRestoreZhetons,
-      onToggleFullscreen,
-      onMapRaidClick,
+        onMapRaidClick,
       onBossAttack,
       onFightAttack,
       onFightLeave,
@@ -201,17 +208,18 @@ export const useCanvas = (
       onNotificationsClick,
       onDonationClick,
       onGoCloth,
+      onGoKazino,
     };
   }, [
     onProfileClick, onBattleClick, onBossModalClose, onCloseMap,
     onOpenBossModal, onCloseProfile, onBackToMain, onGoDistrict,
     onRestoreEnergy, onRestoreSpicki, onRestoreBullets, onRestoreGold, onRestoreZhetons,
-    onToggleFullscreen, onMapRaidClick, onBossAttack, onFightAttack, onFightLeave,
+    onMapRaidClick, onBossAttack, onFightAttack, onFightLeave,
     onFightTechnique, onFightPower, onFightCombo, onFightBlock, onFightEvade,
     onFightHeal, onFightGrenade, onOpenRoomModal, onSelectRoom,
     onClanClick, onInventoryClick, onQuestsClick, onCraftingClick,
     onGoClan, onGoInventory, onGoQuests, onGoCrafting, onFriendsClick, onRoomsClick,
-    onNotificationsClick, onDonationClick, onGoCloth
+    onNotificationsClick, onDonationClick, onGoCloth, onGoKazino
   ]);
 
   const render = useCallback(() => {
@@ -244,17 +252,25 @@ export const useCanvas = (
     const bgState = bgRef.current;
     const bgTransition = bgState.start > 0 ? Math.min(1, (performance.now() - bgState.start) / 400) : 1;
     drawBackground(ctx, w, h, backgroundImage, bgState.prev, bgTransition);
-    const bounds = characterImage && characterImage.complete && characterImage.naturalWidth > 0 && characterImage.naturalHeight > 0
-      ? getVisibleBounds(characterImage) : null;
+    const imageReady = Boolean(characterImage && characterImage.complete && characterImage.naturalWidth > 0 && characterImage.naturalHeight > 0);
+    const bounds = imageReady ? getCharacterVisibleBounds(characterImage) : null;
+    const characterBounds = getCharacterVisibleBounds(characterImage);
     const characterPosition = getCharacterPosition(w, h, bounds ? bounds.w / bounds.h : undefined);
-    drawCharacter(ctx, characterPosition, characterImage, appearanceColor);
-    
+    // На главном экране персонаж дышит: плавно поднимается и опускается torso целиком.
+    const homeVisible = !battle && !showMap && !showProfile && !showBossModal && !showRoomModal;
+    const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const breath = homeVisible && !reducedMotion ? Math.sin(performance.now() / 620) : 0;
+    // Canvas отвечает только за базовое тело; одежда, кепка, оружие и манжета — синхронные DOM-слои.
+    drawCharacter(ctx, characterPosition, characterImage, appearanceColor, bodyParts, breath);
+
     updateParticles();
     drawParticles(ctx);
 
     const flags: UIFlags = {
       showProfile, showBossModal, showMap, showRoomModal, currentLocation, unlockedRooms,
       battle, battleResources: { medkits, grenades },
+      domTopBar: true,
+      domHomeControls: true,
     };
 
     const buttons = drawUI(
@@ -263,6 +279,8 @@ export const useCanvas = (
       profileData,
       flags,
       {
+        energy: icons.energy || null,
+        premium: icons.premium || null,
         personaz: icons.personaz || null,
         boss: icons.boss || null,
         clans: icons.clans || null,
@@ -296,12 +314,68 @@ export const useCanvas = (
       bossScrollRef.current,
       bossImage,
       mapMessage,
-      lockedRoomsRemain
+      lockedRoomsRemain,
+      { characterImage, bodyParts, appearanceColor }
     );
 
+    // Обновляем компактную рамку и полноразмерный DOM-арт после drawUI:
+    // fightAnim уже синхронизирован тем же рендером, поэтому слои повторяют
+    // выпад и реакцию тела на попадание, а overflow арта не раздувает рамку.
+    const layerRoot = characterLayersRef.current;
+    const layerFrame = characterFrameRef.current;
+    const layerArtwork = characterArtworkRef.current;
+    if (layerRoot && layerFrame && layerArtwork) {
+      const layersVisible = Boolean(battle) || !(showMap || showProfile || showBossModal || showRoomModal);
+      layerRoot.style.display = layersVisible ? 'block' : 'none';
+      if (layersVisible) {
+        const pose = battle
+          ? getFightPlayerPose(w, h, characterImage, performance.now(), fightAnim.playerAttackAt, fightAnim.playerHitAt)
+          : null;
+        const overlayPosition = pose?.position ?? characterPosition;
+        const frame = getHeldWeaponPosition(overlayPosition, characterBounds, 402, 600);
+        const originX = pose?.originX ?? characterPosition.x + characterPosition.width / 2;
+        const originY = pose?.originY ?? characterPosition.y + characterPosition.height;
+        // The outer frame follows the visible body bounds; its artwork child
+        // extends to the full 402×600 coordinates needed by transparent layers.
+        layerFrame.style.left = `${overlayPosition.x}px`;
+        layerFrame.style.top = `${overlayPosition.y}px`;
+        layerFrame.style.width = `${overlayPosition.width}px`;
+        layerFrame.style.height = `${overlayPosition.height}px`;
+        layerArtwork.style.left = `${frame.x}px`;
+        layerArtwork.style.top = `${frame.y}px`;
+        layerArtwork.style.width = `${frame.width}px`;
+        layerArtwork.style.height = `${frame.height}px`;
+        const layerTransform = pose
+          ? `rotate(${pose.rotation}rad)`
+          : breath
+            ? `scale(${1 + breath * 0.004}, ${1 + breath * 0.009})`
+            : 'none';
+        const layerFilter = pose?.hurtActive ? 'brightness(1.35) saturate(1.6)' : 'none';
+        layerFrame.style.transformOrigin = `${originX - overlayPosition.x}px ${originY - overlayPosition.y}px`;
+        layerFrame.style.transform = layerTransform;
+        layerFrame.style.filter = layerFilter;
+        // Artwork is a sibling so the selected frame stays body-sized even though
+        // transparent sprite margins and held weapons overflow the body's bounds.
+        layerArtwork.style.transformOrigin = `${originX - frame.x}px ${originY - frame.y}px`;
+        layerArtwork.style.transform = layerTransform;
+        layerArtwork.style.filter = layerFilter;
+      }
+    }
+
     buttonPositionsRef.current = buttons;
+    const canvasCursor = canvasButtonAtPoint(buttons, hoveredRef.current.x, hoveredRef.current.y) ? 'pointer' : 'default';
+    if (canvas.style.cursor !== canvasCursor) canvas.style.cursor = canvasCursor;
+    const guideCanvas = canvas as TutorialCanvas;
+    guideCanvas.tutorialButtons = buttons;
+    guideCanvas.revealTutorialButton = (id) => {
+      const offset = tutorialCarouselOffset(id);
+      if (offset !== undefined && carouselOffsetRef.current !== offset) {
+        carouselOffsetRef.current = offset;
+        renderRef.current();
+      }
+    };
     needsRenderRef.current = false;
-  }, [backgroundImage, characterImage, icons, energy, maxEnergy, authority, spicki, bullets, gold, premiumGold, zhetons, tasks, appearanceColor, currentLocation, carLevel, level, districtName, playerName, avatarImage, showProfile, showBossModal, showMap, showRoomModal, unlockedRooms, battle, profileData, bosses, medkits, grenades, mapRaids, mapImage, topBarImage, bossImage, fullscreen, mapMessage, unreadNotifications, lockedRoomsRemain]);
+  }, [backgroundImage, characterImage, bodyParts, icons, energy, maxEnergy, authority, spicki, bullets, gold, premiumGold, zhetons, tasks, appearanceColor, currentLocation, carLevel, level, districtName, playerName, avatarImage, showProfile, showBossModal, showMap, showRoomModal, unlockedRooms, battle, profileData, bosses, medkits, grenades, mapRaids, mapImage, topBarImage, bossImage, mapMessage, unreadNotifications, lockedRoomsRemain]);
 
   // Всегда актуальная версия render для обработчика кликов
   renderRef.current = render;
@@ -399,39 +473,59 @@ export const useCanvas = (
 
   useEffect(() => stopAnimLoop, [stopAnimLoop]);
 
+  // Дыхание персонажа на главном экране: канвас в покое статичен, поэтому
+  // перерисовываем его циклично, пока открыт главный экран (в скрытой вкладке — пауза).
+  useEffect(() => {
+    if (battle || showMap || showProfile || showBossModal || showRoomModal || !characterImage) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    let frame = 0;
+    let previous = 0;
+    const tick = (now: number) => {
+      if (!document.hidden && now - previous >= 33) { previous = now; renderRef.current(); }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [battle, showMap, showProfile, showBossModal, showRoomModal, characterImage]);
+
   // Любое изменение боссов (например, обновилось HP) требует нового кадра
   useEffect(() => {
     needsRenderRef.current = true;
   }, [bosses]);
 
-  // Окно боя анимируется по времени (покачивание, вспышки) — рисуем кадры постоянно
+  // Окно боя анимируется по времени (покачивание, вспышки) — рисуем кадры постоянно.
+  // В скрытой вкладке не рисуем: экономим батарею, кадр подхватится при возврате.
   useEffect(() => {
     if (!battle) return;
     let raf = 0;
     const tick = () => {
-      renderRef.current();
+      if (!document.hidden) renderRef.current();
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [battle]);
 
-  // Карта районов: пока есть идущие рейды, обновляем кадры — на маркерах идёт обратный отсчёт
+  // Карта районов: пока есть идущие рейды, обновляем кадры — на маркерах идёт обратный отсчёт.
+  // Обратный отсчёт обновляется раз в секунду, 60 fps не нужен — троттлим до ~30 fps.
   useEffect(() => {
     if (!showMap) return;
     if (!mapRaids.some((raid) => raid.isRunning)) return;
     let raf = 0;
-    const tick = () => {
-      renderRef.current();
+    let last = 0;
+    const tick = (now: number) => {
+      if (!document.hidden && now - last >= 33) { last = now; renderRef.current(); }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [showMap, mapRaids]);
 
+  // Base-body changes redraw the canvas; equipment-only changes stay in DOM.
+  useEffect(() => { needsRenderRef.current = true; }, [bodyParts]);
+
   // Рендер когда нужно
   useEffect(() => {
-    if (!needsRenderRef.current) return;
     render();
   }, [render]);
 
@@ -498,7 +592,6 @@ export const useCanvas = (
         if (btn.id === 'restore_gold') { cb.onRestoreGold?.(); return; }
         if (btn.id === 'restore_zhetons') { cb.onRestoreZhetons?.(); return; }
         if (btn.id === 'restore_energy') { cb.onRestoreEnergy?.(); return; }
-        if (btn.id === 'toggle_fullscreen') { cb.onToggleFullscreen?.(); return; }
         if (btn.id === 'notifications') { cb.onNotificationsClick?.(); return; }
         if (btn.id === 'open_donation_shop') { cb.onDonationClick?.(); return; }
         if (btn.id === 'carousel_up' || btn.id === 'carousel_down') {
@@ -559,10 +652,10 @@ export const useCanvas = (
       // Курсор двигается — сбрасываем таймер "удержания" для тряски
       stillSinceRef.current = performance.now();
 
-      // Определяем иконку под курсором (только кликабельные зоны)
-      const hit = buttonPositionsRef.current.find(
-        btn => newX > btn.x && newX < btn.x + btn.width && newY > btn.y && newY < btn.y + btn.height
-      );
+      // Курсор становится указателем только над реальной кнопкой Canvas.
+      const hit = canvasButtonAtPoint(buttonPositionsRef.current, newX, newY);
+      const cursor = hit ? 'pointer' : 'default';
+      if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
       const id = hit ? hit.id : null;
       if (id !== hoverTargetRef.current) {
         hoverTargetRef.current = id;
@@ -580,6 +673,7 @@ export const useCanvas = (
   const handleMouseLeave = useCallback(() => {
     hoveredRef.current = { x: 0, y: 0 };
     hoverTargetRef.current = null;
+    if (canvasRef.current) canvasRef.current.style.cursor = 'default';
     startAnimLoop();
   }, [startAnimLoop]);
 
@@ -601,20 +695,14 @@ export const useCanvas = (
     if (!showBossModal) bossScrollRef.current = 0;
   }, [showBossModal]);
 
-  const toggleFullscreen = useCallback(() => {
-    if (!document.fullscreenElement) {
-      canvasRef.current?.requestFullscreen().catch(() => {});
-    } else {
-      document.exitFullscreen().catch(() => {});
-    }
-  }, []);
-
   return {
     canvasRef,
+    characterLayersRef,
+    characterFrameRef,
+    characterArtworkRef,
     handleCanvasClick,
     handleMouseMove,
     handleMouseLeave,
     handleWheel,
-    toggleFullscreen,
   };
 };

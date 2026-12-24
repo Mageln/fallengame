@@ -1,4 +1,5 @@
-import { SHOP_CLOTHING } from './shopCatalog';
+import { TUTORIAL_STEPS } from './tutorial';
+import { SHOP_CLOTHING, SHOP_SUITS } from './shopCatalog';
 import { InventoryItem, DailyQuest, Rarity, Weapon, WeaponMod, WeaponType, Zombie, ShelterItem, ShelterItemId, RoomSkin } from './types';
 
 export const WEAPON_MAX_LEVEL = 10;
@@ -55,12 +56,12 @@ export const DISTRICTS = [
 ] as const;
 
 export const LOCATIONS = [
-  { id: 'location1', name: 'Казармы', bg: 'room1.jpg', character: 'pers1.png' },
-  { id: 'location2', name: 'Больница', bg: 'room2.jpg', character: 'pers1.png' },
-  { id: 'location3', name: 'Склад', bg: 'room3.jpg', character: 'pers1.png' },
-  { id: 'location4', name: 'Лаборатория', bg: 'room4.jpg', character: 'pers1.png' },
-  { id: 'location5', name: 'Бункер', bg: 'room5.jpg', character: 'pers1.png' },
-  { id: 'location6', name: 'Смотровая', bg: 'room6.jpg', character: 'pers1.png' },
+  { id: 'location1', name: 'Казармы', bg: 'backgrounds/shelter.jpg', character: 'pers1.png' },
+  { id: 'location2', name: 'Больница', bg: 'backgrounds/hospital.webp', character: 'pers1.png' },
+  { id: 'location3', name: 'Склад', bg: 'backgrounds/warehouse.webp', character: 'pers1.png' },
+  { id: 'location4', name: 'Лаборатория', bg: 'backgrounds/laboratory.jpg', character: 'pers1.png' },
+  { id: 'location5', name: 'Бункер', bg: 'backgrounds/bunker.jpg', character: 'pers1.png' },
+  { id: 'location6', name: 'Смотровая', bg: 'backgrounds/lookout.jpg', character: 'pers1.png' },
 ] as const;
 
 // ===== УБЕЖИЩЕ (КОМНАТА) ======================================================
@@ -74,26 +75,26 @@ export const SHELTER_ITEMS: ShelterItem[] = [
 
 // Оформления комнат. price: 0 — базовый скин (выдаётся вместе с комнатой).
 export const ROOM_SKINS: RoomSkin[] = [
-  { id: 'l1_bunker', roomId: 'location1', name: 'Ржавый бункер', description: 'Стены в ржавчине и оружейных шкафах', bg: 'room1.jpg', price: 0 },
-  { id: 'l1_rust', roomId: 'location1', name: 'Ржавчина', description: 'Металл, кровь, тусклый свет', bg: 'room5.jpg', price: 150 },
-  { id: 'l1_lab', roomId: 'location1', name: 'Заброшенная лаборатория', description: 'Колбы и тени прошлого', bg: 'room4.jpg', price: 300 },
+  { id: 'l1_bunker', roomId: 'location1', name: 'Ржавый бункер', description: 'Стены в ржавчине и оружейных шкафах', bg: 'backgrounds/shelter.jpg', price: 0 },
+  { id: 'l1_rust', roomId: 'location1', name: 'Ржавчина', description: 'Металл, кровь, тусклый свет', bg: 'backgrounds/bunker.jpg', price: 150 },
+  { id: 'l1_lab', roomId: 'location1', name: 'Заброшенная лаборатория', description: 'Колбы и тени прошлого', bg: 'backgrounds/laboratory.jpg', price: 300 },
 
-  { id: 'l2_hospital', roomId: 'location2', name: 'Госпиталь', description: 'Палаты, где уже никто не лечит', bg: 'room2.jpg', price: 0 },
-  { id: 'l2_fog', roomId: 'location2', name: 'Улицы города в тумане', description: 'Туман и остовы домов', bg: 'room3.jpg', price: 200 },
-  { id: 'l2_rust', roomId: 'location2', name: 'Ржавый бункер', description: 'Глухой металл подземелья', bg: 'room5.jpg', price: 400 },
+  { id: 'l2_hospital', roomId: 'location2', name: 'Госпиталь', description: 'Палаты, где уже никто не лечит', bg: 'backgrounds/hospital.webp', price: 0 },
+  { id: 'l2_fog', roomId: 'location2', name: 'Улицы города в тумане', description: 'Туман и остовы домов', bg: 'backgrounds/battle.jpg', price: 200 },
+  { id: 'l2_rust', roomId: 'location2', name: 'Ржавый бункер', description: 'Глухой металл подземелья', bg: 'backgrounds/bunker.jpg', price: 400 },
 
-  { id: 'l3_warehouse', roomId: 'location3', name: 'Склад', description: 'Ящики, полки, эхо шагов', bg: 'room3.jpg', price: 0 },
-  { id: 'l3_bunker', roomId: 'location3', name: 'Ржавый бункер', description: 'Бетон и ржавчина', bg: 'room1.jpg', price: 250 },
-  { id: 'l3_fog', roomId: 'location3', name: 'Улицы города в тумане', description: 'Серый туман за стеной', bg: 'room2.jpg', price: 450 },
+  { id: 'l3_warehouse', roomId: 'location3', name: 'Склад', description: 'Ящики, полки, эхо шагов', bg: 'backgrounds/warehouse.webp', price: 0 },
+  { id: 'l3_bunker', roomId: 'location3', name: 'Ржавый бункер', description: 'Бетон и ржавчина', bg: 'backgrounds/shelter.jpg', price: 250 },
+  { id: 'l3_fog', roomId: 'location3', name: 'Улицы города в тумане', description: 'Серый туман за стеной', bg: 'backgrounds/battle.jpg', price: 450 },
 
-  { id: 'l4_lab', roomId: 'location4', name: 'Заброшенная лаборатория', description: 'Колбы, реактивы, опасность', bg: 'room4.jpg', price: 0 },
-  { id: 'l4_hospital', roomId: 'location4', name: 'Госпиталь', description: 'Белый халат уже не нужен', bg: 'room2.jpg', price: 350 },
-  { id: 'l4_rust', roomId: 'location4', name: 'Ржавый бункер', description: 'Металлическая тишина', bg: 'room5.jpg', price: 500 },
+  { id: 'l4_lab', roomId: 'location4', name: 'Заброшенная лаборатория', description: 'Колбы, реактивы, опасность', bg: 'backgrounds/laboratory.jpg', price: 0 },
+  { id: 'l4_hospital', roomId: 'location4', name: 'Госпиталь', description: 'Белый халат уже не нужен', bg: 'backgrounds/hospital.webp', price: 350 },
+  { id: 'l4_rust', roomId: 'location4', name: 'Ржавый бункер', description: 'Металлическая тишина', bg: 'backgrounds/bunker.jpg', price: 500 },
 
-  { id: 'l5_bunker', roomId: 'location5', name: 'Бункер', description: 'Последний рубеж', bg: 'room5.jpg', price: 0 },
-  { id: 'l5_lab', roomId: 'location5', name: 'Заброшенная лаборатория', description: 'Эксперименты не закончились', bg: 'room4.jpg', price: 450 },
-  { id: 'l5_city', roomId: 'location5', name: 'Улицы города в тумане', description: 'Вид на мёртвый город', bg: 'room3.jpg', price: 600 },
-  { id: 'l6_lookout', roomId: 'location6', name: 'Смотровая', description: 'Взгляд на мёртвый город', bg: 'room6.jpg', price: 0 },
+  { id: 'l5_bunker', roomId: 'location5', name: 'Бункер', description: 'Последний рубеж', bg: 'backgrounds/bunker.jpg', price: 0 },
+  { id: 'l5_lab', roomId: 'location5', name: 'Заброшенная лаборатория', description: 'Эксперименты не закончились', bg: 'backgrounds/laboratory.jpg', price: 450 },
+  { id: 'l5_city', roomId: 'location5', name: 'Улицы города в тумане', description: 'Вид на мёртвый город', bg: 'backgrounds/battle.jpg', price: 600 },
+  { id: 'l6_lookout', roomId: 'location6', name: 'Смотровая', description: 'Взгляд на мёртвый город', bg: 'backgrounds/lookout.jpg', price: 0 },
 ];
 
 export const getShelterItem = (id: ShelterItemId): ShelterItem | undefined =>
@@ -132,7 +133,7 @@ export const resolveBackground = (
   }
   const base = LOCATIONS.find((room) => room.id === roomId);
   if (base) return base.bg;
-  return 'background.jpg'; // дефолтный «разрушенный город»
+  return 'background.webp'; // дефолтный «разрушенный город»
 };
 
 export const RAIDS = [
@@ -168,7 +169,7 @@ const RAW_MATERIALS: InventoryItem[] = [
   { id: 'barricade', name: 'Баррикада', rarity: 'common', staminaBonus: 0, damageBonus: 0, luckBonus: 0, costBullets: 0, icon: '🧱' },
 ];
 
-export const INVENTORY_ITEMS: InventoryItem[] = [...SHOP, ...SHOP_CLOTHING.map((entry) => entry.item), ...RAW_MATERIALS];
+export const INVENTORY_ITEMS: InventoryItem[] = [...SHOP, ...SHOP_CLOTHING.map((entry) => entry.item), ...SHOP_SUITS.map((entry) => entry.item), ...RAW_MATERIALS];
 
 export const CRAFTING_RECIPES = [
   {
@@ -257,15 +258,7 @@ export const DAILY_QUESTS: DailyQuest[] = [
   { id: 'q6', name: 'Охотник', description: 'Победите 3 боссов и заберите награды', type: 'kill_boss', target: 3, rewardBullets: 100, rewardMatches: 0, rewardGrenades: 0, rewardGold: 0, rewardExperience: 100 },
 ];
 
-export const TUTORIAL = [
-  'Эргейт оцеплен стеной. Выживите и развивайтесь.',
-  'Откройте профиль слева вверху — там внешность, уровень, выносливость и удача.',
-  'Стартовое оружие и патроны выданы. Не тратьте энергию впустую.',
-  'Качайте автомобиль первым: без него районы не откроются. Нортед — с 50 уровня машины.',
-  'Мастерская справа внизу: заточка, модернизация и ремонт оружия. Максимум заточки — 10.',
-  'Инвентарь (кнопка внизу) — новые предметы с редкостью. Крафт — создавайте лучшее снаряжение.',
-  'Ежедневные квесты — выполняйте задания за бонусы. Не забывайте про рацию!',
-];
+export const TUTORIAL = TUTORIAL_STEPS.map((step) => step.instruction);
 
 export const DISTRICT_TASKS: Record<string, { id: string; name: string; icon: string; cost: number; bullets: number; matches: number }[]> = {
   southgate: [
@@ -431,9 +424,31 @@ export const WEAPONS: Weapon[] = [
 
 export const getWeapon = (id: string): Weapon | undefined => WEAPONS.find((w) => w.id === id);
 
-// Стартовое оружие нового игрока.
+// Internal combat fallback for an unarmed player; it is never a shop item.
+export const UNARMED_WEAPON_ID = 'fist';
+export const isUnarmedWeapon = (weapon?: Pick<Weapon, 'id'> | null): boolean => weapon?.id === UNARMED_WEAPON_ID;
+
+// Новичок начинает без оружия, полагаясь на кулаки.
 export const STARTER_WEAPON: Weapon = {
-  ...getWeapon('rusty_pistol')!,
+  id: UNARMED_WEAPON_ID,
+  name: 'Кулак',
+  icon: '👊',
+  type: 'melee',
+  rarity: 'common',
+  baseDamage: 0,
+  attackSpeed: 7,
+  accuracy: 0.82,
+  critChance: 0.05,
+  critDamage: 1.8,
+  range: 1,
+  ammoType: 'none',
+  ammoPerShot: 0,
+  durability: 100,
+  maxDurability: 100,
+  level: 0,
+  upgraded: false,
+  broken: false,
+  mods: [],
 };
 
 // Стартовые характеристики героя.

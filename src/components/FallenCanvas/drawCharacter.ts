@@ -1,5 +1,8 @@
-import { Position } from './types';
-import { getVisibleBounds } from './iconBounds';
+import { compositeParts } from '../partComposite';
+import type { PartImage } from '../partComposite';
+export type { PartImage };
+import type { Position } from './types';
+import { getVisibleBounds, type IconBounds } from './iconBounds';
 
 // Центрируем видимую фигуру и ставим её над нижней панелью на любом экране.
 export const getCharacterPosition = (width: number, height: number, aspect = 402 / 600): Position => {
@@ -13,14 +16,61 @@ export const getCharacterPosition = (width: number, height: number, aspect = 402
   return { x: (w - characterWidth) / 2, y: bottom - characterHeight, width: characterWidth, height: characterHeight };
 };
 
+// Full-frame placement shared by the body and its DOM equipment overlays.
+export const getHeldWeaponPosition = (position: Position, visible: IconBounds, imageWidth: number, imageHeight: number): Position => ({
+  x: position.x - visible.x / visible.w * position.width,
+  y: position.y - visible.y / visible.h * position.height,
+  width: imageWidth / visible.w * position.width,
+  height: imageHeight / visible.h * position.height,
+});
+
+// Bounds of the visible body in the 402×600 source frame.
+export const FALLBACK_CHARACTER_BOUNDS = { x: 70, y: 22, w: 222, h: 578 };
+
+const isUsableImage = (image: HTMLImageElement | null | undefined): image is HTMLImageElement =>
+  Boolean(image && image.complete && image.naturalWidth > 0 && image.naturalHeight > 0);
+
+export const getCharacterVisibleBounds = (image: HTMLImageElement | null | undefined): IconBounds =>
+  isUsableImage(image) ? getVisibleBounds(image) : FALLBACK_CHARACTER_BOUNDS;
+
+/**
+ * Canvas draws only the character's base body. Clothing, effects, cap, clean
+ * weapon prop, shared hand, and cuff are rendered by CanvasCharacterLayers.
+ */
 export const drawCharacter = (
   ctx: CanvasRenderingContext2D,
   position: Position,
   characterImage: HTMLImageElement | null,
-  appearanceColor = '#d4a574'
+  appearanceColor = '#d4a574',
+  bodyPartLayers: PartImage[] = [],
+  breath = 0
 ) => {
-  if (characterImage && characterImage.complete && characterImage.naturalWidth > 0 && characterImage.naturalHeight > 0) {
-    const visible = getVisibleBounds(characterImage);
+  const breathing = Number.isFinite(breath) && breath !== 0;
+  if (breathing) {
+    const anchorX = position.x + position.width / 2;
+    const anchorY = position.y + position.height;
+    ctx.save();
+    ctx.translate(anchorX, anchorY);
+    ctx.scale(1 + breath * 0.004, 1 + breath * 0.009);
+    ctx.translate(-anchorX, -anchorY);
+  }
+
+  const visible = getCharacterVisibleBounds(characterImage);
+  const isBodyPart = (layer: PartImage) => layer.kind !== 'clothing';
+  const bodyLayers = bodyPartLayers.filter(isBodyPart);
+  const bodyPartsReady = bodyLayers.length > 0 && bodyLayers.every(layer => isUsableImage(layer.image));
+
+  if (bodyPartsReady) {
+    const frame = getHeldWeaponPosition(position, visible, 402, 600);
+    const bodyComposite = compositeParts(bodyPartLayers, isBodyPart);
+    if (bodyComposite) {
+      ctx.drawImage(bodyComposite, frame.x, frame.y, frame.width, frame.height);
+    } else {
+      for (const layer of bodyLayers) {
+        ctx.drawImage(layer.image, frame.x, frame.y, frame.width, frame.height);
+      }
+    }
+  } else if (isUsableImage(characterImage)) {
     ctx.drawImage(
       characterImage,
       visible.x, visible.y, visible.w, visible.h,
@@ -44,4 +94,6 @@ export const drawCharacter = (
     ctx.fillRect(55, 108, 20, 52);
     ctx.restore();
   }
+
+  if (breathing) ctx.restore();
 };

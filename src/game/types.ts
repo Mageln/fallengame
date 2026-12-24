@@ -1,3 +1,4 @@
+import type { CasinoState } from './casino';
 import type { ResourceEvent } from './survival';
 import type { LoginRewardState } from './loginRewards';
 
@@ -185,6 +186,8 @@ export interface BattleReward {
 export interface BattleState {
   bossId: string;
   bossName: string;
+  coopEncounterId?: string; // только серверное состояние совместного боя
+  coopParticipants?: number;
   bossHp: number;
   bossMaxHp: number;
   playerHp: number;
@@ -220,7 +223,7 @@ export interface BattleState {
   outcome: 'fighting' | 'won' | 'lost';
   startedAt: number; // Date.now() на старте — ключ владения наградой
   endedAt: number | null; // Date.now() на финале
-  reward: { gold: number; bullets: number; keys: number; zhetons: number; experience?: number; room?: string | null; roomChance?: number; dropped?: boolean } | null;
+  reward: { gold: number; bullets: number; keys: number; zhetons: number; experience?: number; room?: string | null; roomChance?: number; dropped?: boolean; nextBossKey?: string | null } | null;
   damageDealt: number;
   endsAt: number;
   lastCounterAt: number;
@@ -244,6 +247,7 @@ export interface MapRaid {
   name: string;
   description: string;
   energyCost: number;
+  requiredCarLevel?: number;
   rewards: {
     bullets: number;
     matches: number;
@@ -396,12 +400,34 @@ export interface RoomSkin {
   price: number; // 0 — базовое оформление комнаты (выдаётся вместе с ней)
 }
 
-export type ProfileSkillId = 'health' | 'fist' | 'luck' | 'block';
-export type ProfileSkills = Record<ProfileSkillId, number>;
+export type ProfileSkillId = 'fist' | 'weapon' | 'block' | 'heal';
+// Legacy levels retain already-purchased passive bonuses, but cannot be upgraded.
+export type ProfileSkills = Record<ProfileSkillId, number> & { health?: number; luck?: number };
+
+export interface ArenaBattle {
+  opponentId: string;
+  opponentName: string;
+  opponentHp: number;
+  opponentMaxHp: number;
+  enraged?: boolean; // Фаза сохраняется, даже если противник восстановит HP.
+  playerHp: number;
+  playerMaxHp: number;
+  energy: number;
+  fistDamage: number;
+  weaponDamage: number;
+  healing: number;
+  blockReduction: number;
+  turn: number;
+  outcome: 'fighting' | 'won' | 'lost';
+  reward: { gold: number; bullets: number } | null;
+  log: string[];
+}
+export interface ArenaProgress { date: string; used: number; battle: ArenaBattle | null }
 
 export interface GameState {
   appearance: AppearanceId;
   tutorialStep: number;
+  tutorialVersion?: number; // Отсутствует в старых сохранениях: не запускать обучение автоматически.
   energy: number;
   maxEnergy: number;
   bullets: number;
@@ -414,9 +440,11 @@ export interface GameState {
   grenades: number;
   medkits: number;
   keys: number;
+  bossKeys: Record<string, number>; // расходуемые ключи по ID босса
   level: number;
   experience: number; // накопленный опыт за боссов и рейды
   loginRewards: LoginRewardState;
+  casino: CasinoState;
   profileSkills: ProfileSkills;
   baseStamina: number;
   luck: number;
@@ -443,6 +471,7 @@ export interface GameState {
   daily: DailyState;
   gast: GastState;
   battle: BattleState | null;
+  arena: ArenaProgress;
   battleVisible: boolean;
   bossAttacks: BossAttacks;
   lastRoomRoll: RoomDropResult | null;
@@ -464,6 +493,7 @@ export interface GameState {
   // id рейда, окно которого сейчас открыто (рейд при этом может идти в фоне)
   activeRaidId: string | null;
   mapRaids: MapRaid[];
+  unlockedRaidRegions?: string[];
   notifications: GameNotification[];
   showNotifications: boolean;
   // ── Убежище (комната) ──
@@ -476,8 +506,17 @@ export interface GameState {
 }
 
 export type GameAction =
+  | { type: 'CASINO_SAFE'; choice: number }
+  | { type: 'CASINO_SLOTS' }
+  | { type: 'CASINO_CARD'; choice: number }
+  | { type: 'CASINO_PRIZE'; prizeId: string }
+  | { type: 'START_ARENA'; opponentId: string }
+  | { type: 'ARENA_SKILL'; skillId: string }
+  | { type: 'CLOSE_ARENA_BATTLE' }
   | { type: 'SET_APPEARANCE'; appearance: AppearanceId }
+  | { type: 'START_TUTORIAL' }
   | { type: 'NEXT_TUTORIAL' }
+  | { type: 'TUTORIAL_PRACTICE'; stepId: string }
   | { type: 'SKIP_TUTORIAL' }
   | { type: 'RESTORE_ENERGY_TICK' }
   | { type: 'UPGRADE_PROFILE_SKILL'; skillId: ProfileSkillId }
@@ -488,18 +527,18 @@ export type GameAction =
   | { type: 'ENTER_DISTRICT'; districtId: string }
   | { type: 'DO_TASK'; taskId: string }
   | { type: 'BUY_EQUIPMENT'; itemId: string }
-  | { type: 'BUY_SHOP_ITEM'; category: 'weapon' | 'clothing'; itemId: string; currency: 'gold' | 'premium' }
+  | { type: 'BUY_SHOP_ITEM'; category: 'weapon' | 'clothing' | 'suit'; itemId: string; currency: 'gold' | 'premium' }
   | { type: 'EQUIP_SHOP_WEAPON'; weaponId: string }
   | { type: 'UPGRADE_WEAPON' }
   | { type: 'UPGRADE_WEAPON_UPGRADE' }
   | { type: 'REPAIR_WEAPON' }
   | { type: 'START_BOSS'; districtId: string }
   | { type: 'START_BOSS_FIGHT'; bossId: string }
+  | { type: 'BUY_BOSS_KEY'; bossId: string }
   | { type: 'START_GAST' }
   | { type: 'OPEN_BATTLE' }
   | { type: 'BOSS_TICK'; now: number }
   | { type: 'BOSS_SKILL'; skillId: string; now: number }
-  | { type: 'BOSS_POWER_ATTACK'; now: number }
   | { type: 'BUY_BOSS_ATTACK'; bossId: string }
   | { type: 'CLAIM_ROOM' }
   | { type: 'BATTLE_ATTACK'; technique: boolean }
@@ -511,7 +550,9 @@ export type GameAction =
   | { type: 'BATTLE_HEAL' }
   | { type: 'INVITE_FRIEND' }
   | { type: 'LEAVE_BATTLE' }
+  | { type: 'ABANDON_BOSS' }
   | { type: 'OPEN_MAP_RAID'; raidId: string }
+  | { type: 'UNLOCK_RAID_REGION'; regionId: string }
   | { type: 'START_RAID'; raidId: string }
   | { type: 'RAID_SCOUT' }
   | { type: 'RAID_BYPASS' }
@@ -520,6 +561,7 @@ export type GameAction =
   | { type: 'OPEN_RAID_TASKS'; raidId: string }
   | { type: 'CLOSE_RAID_TASKS' }
   | { type: 'COMPLETE_RAID_TASKS'; raidId: string; mode: 'gold' | 'energy' }
+  | { type: 'COMPLETE_RAID_TASK'; raidId: string; taskId: string }
   | { type: 'LOTTERY' }
   | { type: 'SEARCH_FRIEND' }
   | { type: 'RADIO_HELP' }
