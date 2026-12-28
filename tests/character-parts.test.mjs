@@ -108,9 +108,9 @@ test('character model is split into separate body parts drawn in a fixed order',
   assert.equal(characterLayers([], true).some(layer => layer.part === 'hand_right'), true);
   assert.equal(characterLayers([], false).some(layer => layer.part === 'hand_right'), false);
 
-  // Weapon poses keep the shared fist above the prop; the unarmed body uses it directly.
-  assert.equal(heldWeaponHandPath('shop_m4a4'), '/characters/parts/hand_right.png');
-  await fullSize(heldWeaponHandPath('shop_m4a4'), 'shared right hand');
+  // Each weapon composite already contains its gripping hand; no extra fist is overlaid.
+  assert.equal(heldWeaponHandPath('shop_m4a4'), undefined);
+  await fullSize(bodyPartPath('hand_right'), 'unarmed right hand');
   assert.equal(heldWeaponHandPath('unknown'), undefined);
 });
 
@@ -142,15 +142,15 @@ test('joints stay inside the 402×600 frame', () => {
   }
 });
 
-test('every weapon uses a clean prop layer and the same separate right hand', async () => {
+test('every weapon uses its authored composite with its own gripping hand', async () => {
   const all = [...WEAPONS, ...SHOP_WEAPONS.map(entry => entry.weapon)];
   assert.equal(all.length, 24);
   const { heldWeaponPath } = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
   for (const weapon of all) {
     const path = heldWeaponPath(weapon.id);
     assert.ok(path, weapon.id);
-    await fullSize(path, `${weapon.id} prop`);
-    assert.equal(heldWeaponHandPath(weapon.id), '/characters/parts/hand_right.png', weapon.id);
+    await fullSize(path, `${weapon.id} composite`);
+    assert.equal(heldWeaponHandPath(weapon.id), undefined, weapon.id);
     await assert.rejects(readFile(`public/characters/parts/weapon_${weapon.id}_hand_right.png`), undefined, weapon.id);
   }
 });
@@ -213,7 +213,7 @@ test('headgear is a standalone transparent overlay aligned to the original head'
     const bounds = alphaBounds(await decodeRgba(layers[0].src));
     assert.ok(bounds, `${id} overlay is non-empty`);
     assert.ok(bounds.left >= 135 && bounds.right <= 230, `${id} is aligned over the head: ${JSON.stringify(bounds)}`);
-    assert.ok(bounds.top <= 25 && bounds.bottom <= 75, `${id} contains only headwear, not a replacement face: ${JSON.stringify(bounds)}`);
+    assert.ok(bounds.top <= 25 && bounds.bottom <= 110, `${id} contains the full headwear, not a replacement face: ${JSON.stringify(bounds)}`);
     assert.ok(bounds.opaque < 6000, `${id} stays a small transparent headwear layer`);
   }
 
@@ -277,6 +277,23 @@ test('cleaned military art keeps only garments and never restores foreign body p
   assert.equal(await alphaAt('/characters/parts/cloth_mil_scout_head_head.png', 181, 61), 255, 'scout helmet band is complete');
   assert.equal(await alphaAt('/characters/parts/cloth_mil_assault_head_head.png', 181, 55), 0, 'assault forehead');
   assert.ok(await alphaAt('/characters/parts/cloth_mil_assault_head_head.png', 181, 30) > 0, 'assault helmet');
+  assert.ok(await alphaAt('/characters/parts/cloth_mil_assault_head_head.png', 181, 103) > 0, 'assault chin strap is complete');
+  // Верх купола достроен, а не срезан вровень с y=0 исходной карточки.
+  for (const src of ['/characters/parts/cloth_mil_scout_head_head.png', '/characters/parts/cloth_mil_assault_head_head.png']) {
+    const image = await decodeRgba(src);
+    const bounds = alphaBounds(image);
+    assert.ok(bounds && bounds.top >= 1 && bounds.top <= 10, `${src} complete dome starts below frame edge: ${JSON.stringify(bounds)}`);
+    const rowWidth = y => {
+      let width = 0;
+      for (let x = bounds.left; x < bounds.right; x += 1) {
+        if (image.pixels[(y * image.width + x) * 4 + 3] > 8) width += 1;
+      }
+      return width;
+    };
+    const topWidth = rowWidth(bounds.top);
+    assert.ok(topWidth <= 20, `${src} dome top is rounded, not a flat cut: ${topWidth}px`);
+    assert.ok(rowWidth(bounds.top + 8) > topWidth, `${src} dome widens smoothly from the top`);
+  }
 });
 
 test('parts are drawn in the same frame as a whole sprite, so the character is not squeezed', async () => {
@@ -332,10 +349,10 @@ test('sleeve cuff overlays the shared right hand at the wrist', async () => {
   assert.equal(cuffLayers(['shop_pants']).length, 0);
 });
 
-test('vertical melee props sit in the shared right fist', async () => {
+test('authored weapon composites keep their grip in the right-hand area', async () => {
   const hand = await decodeRgba('/characters/parts/hand_right.png');
   const handBounds = alphaBounds(hand);
-  assert.ok(handBounds, 'shared hand is non-empty');
+  assert.ok(handBounds, 'unarmed hand is non-empty');
   const posedIds = [
     'shop_bat', 'nailed_bat', 'rusty_crowbar', 'shop_pistol', 'rusty_pistol',
     'shop_deagle', 'shop_m4a4', 'shop_rifle', 'shop_smg', 'shop_awp', 'akm_veteran',

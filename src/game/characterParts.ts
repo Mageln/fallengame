@@ -26,7 +26,7 @@ export type CharacterPart =
   | 'head';
 
 // Левая кисть зеркалит исходную правую. Правая кисть подключается к телу
-// только без оружия; при экипировке CanvasCharacterLayers кладёт её поверх пропа.
+// только без оружия; при экипировке кисть уже нарисована в спрайте оружия.
 type OutfitPart = Exclude<CharacterPart, 'hand_right'>;
 export const CHARACTER_PART_ORDER: readonly OutfitPart[] = [
   'torso',
@@ -110,8 +110,8 @@ export const bodyLayers = (includeRightHand = false): CharacterLayer[] => {
   const layers: CharacterLayer[] = CHARACTER_PART_ORDER.map(part => ({ part, src: bodyPartPath(part), kind: 'body' }));
   if (!includeRightHand) return layers;
 
-  // Без оружия возвращаем исходный правый кулак; при экипировке он добавляется
-  // отдельным слоем поверх выбранного предмета.
+  // Без оружия возвращаем исходный правый кулак; при экипировке его заменяет
+  // авторский спрайт оружия с нарисованной кистью.
   const forearmIndex = layers.findIndex(layer => layer.part === 'forearm_right');
   layers.splice(forearmIndex + 1, 0, {
     part: 'hand_right', src: bodyPartPath('hand_right'), kind: 'body',

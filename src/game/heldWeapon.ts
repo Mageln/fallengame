@@ -10,15 +10,19 @@ const ids = [
 export const heldWeaponPath = (id: string): string | undefined =>
   ids.some(known => known === id) ? `/characters/weapons/${id}.png` : undefined;
 
-// The original right fist sits above every prop-only weapon layer.
-export const heldWeaponHandPath = (id: string): string | undefined =>
-  heldWeaponPath(id) ? '/characters/parts/hand_right.png' : undefined;
+// Each weapon PNG is the artist-authored weapon-and-hand composite: the hand
+// already wraps the correct grip, so gameplay never overlays another fist.
+export const heldWeaponHandPath = (id: string): string | undefined => {
+  void id;
+  return undefined;
+};
 
-// Known weapons use the empty-right-hand body; the separate hand is rendered
-// over the clean weapon sprite. Unknown saved weapons keep the original portrait.
+// Known weapons use the empty-right-hand body because their composite supplies
+// the gripping hand. Unknown saved weapons keep the original portrait.
 export const characterSpritePath = (weaponId: string): string =>
   heldWeaponPath(weaponId) ? '/characters/survivor-no-right-hand.png' : '/pers1.png';
 
-// Tight, hand-free preview crop used by the weapon store.
+// Tight preview crop of the same authored composite; the hand stays visible so
+// store cards show how the weapon actually sits in the hand.
 export const heldWeaponPreviewPath = (id: string): string | undefined =>
   heldWeaponPath(id) ? `/characters/weapons/hand/${id}.png` : undefined;

@@ -16,7 +16,7 @@ const { drawCharacter, getHeldWeaponPosition } = await vite.ssrLoadModule('/src/
 const { gameReducer, hydrateState } = await vite.ssrLoadModule('/src/game/reducer.ts');
 const { createInitialState } = await vite.ssrLoadModule('/src/game/initialState.ts');
 
-test('all weapons have safe full-frame props and share one right-hand overlay', async () => {
+test('all weapons have safe full-frame authored composites with no separate hand overlay', async () => {
   const all = [...WEAPONS, ...SHOP_WEAPONS.map(entry => entry.weapon)];
   const paths = new Set();
   for (const weapon of all) {
@@ -24,7 +24,7 @@ test('all weapons have safe full-frame props and share one right-hand overlay', 
     const png = await readFile(`public${path}`);
     assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
     assert.equal(png.readUInt32BE(16), 402); assert.equal(png.readUInt32BE(20), 600);
-    assert.equal(heldWeaponHandPath(weapon.id), '/characters/parts/hand_right.png');
+    assert.equal(heldWeaponHandPath(weapon.id), undefined);
   }
   const hand = await readFile('public/characters/parts/hand_right.png');
   assert.deepEqual([...hand.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
@@ -57,7 +57,7 @@ test('unarmed players switch between real weapons and reload without a fist item
   assert.ok(!characterLayers(state.equipmentIds, !heldWeaponPath(state.weapon.id)).some(layer => layer.part === 'hand_right'));
   const equippedCrowbar = renderToStaticMarkup(React.createElement(HeldWeapon, { weaponId: state.weapon.id, className: 'weapon' }));
   assert.match(equippedCrowbar, /characters\/weapons\/rusty_crowbar\.png/);
-  assert.match(equippedCrowbar, /characters\/parts\/hand_right\.png/);
+  assert.doesNotMatch(equippedCrowbar, /characters\/parts\/hand_right\.png/);
 });
 
 test('transparent-bound positioning preserves weapon beyond the character silhouette', () => {
@@ -71,38 +71,36 @@ test('transparent-bound positioning preserves weapon beyond the character silhou
   }
 });
 
-test('Canvas keeps only the body while the hand-free prop and shared hand render in DOM', () => {
+test('Canvas keeps only the body while the authored weapon composite renders in DOM', () => {
   const draws = []; const ctx = { drawImage: (...args) => draws.push(args) };
   const character = { complete: true, naturalWidth: 402, naturalHeight: 600 };
   const weapon = { src: '/characters/weapons/shop_bat.png', complete: true, naturalWidth: 402, naturalHeight: 600 };
-  const hand = { src: '/characters/parts/hand_right.png', complete: true, naturalWidth: 402, naturalHeight: 600 };
   drawCharacter(ctx, { x: 10, y: 20, width: 201, height: 300 }, character, '#fff');
   assert.equal(draws.length, 1);
   assert.equal(draws[0][0], character);
 
   const overlay = renderToStaticMarkup(React.createElement(CanvasCharacterLayers, {
     layerRootRef: { current: null }, frameRef: { current: null }, artworkRef: { current: null },
-    partLayers: [], cuffImages: [], clothingImages: [], heldWeaponImage: weapon, heldWeaponHandImage: hand, capImage: null,
+    partLayers: [], cuffImages: [], clothingImages: [], heldWeaponImage: weapon, capImage: null,
   }));
   assert.match(overlay, /data-character-layer="weapon"/);
-  assert.match(overlay, /data-character-layer="weapon-hand"/);
-  assert.ok(overlay.indexOf('data-character-layer="weapon"') < overlay.indexOf('data-character-layer="weapon-hand"'));
+  assert.doesNotMatch(overlay, /data-character-layer="weapon-hand"/);
   assert.match(overlay, /characters\/weapons\/shop_bat\.png/);
-  assert.match(overlay, /characters\/parts\/hand_right\.png/);
+  assert.doesNotMatch(overlay, /characters\/parts\/hand_right\.png/);
   assert.equal(renderToStaticMarkup(React.createElement(HeldWeapon, { weaponId: 'invalid', className: 'weapon' })), '');
   const composed = renderToStaticMarkup(React.createElement(HeldWeapon, { weaponId: 'shop_bat', className: 'weapon' }));
   assert.match(composed, /characters\/weapons\/shop_bat.png/);
-  assert.match(composed, /characters\/parts\/hand_right.png/);
-  assert.ok(composed.indexOf('data-character-layer="weapon"') < composed.indexOf('data-character-layer="weapon-hand"'));
+  assert.doesNotMatch(composed, /characters\/parts\/hand_right\.png/);
+  assert.doesNotMatch(composed, /data-character-layer="weapon-hand"/);
   const unarmed = renderToStaticMarkup(React.createElement(CanvasCharacterLayers, {
     layerRootRef: { current: null }, frameRef: { current: null }, artworkRef: { current: null },
-    partLayers: [], cuffImages: [], clothingImages: [], heldWeaponImage: null, heldWeaponHandImage: null, capImage: null,
+    partLayers: [], cuffImages: [], clothingImages: [], heldWeaponImage: null, capImage: null,
   }));
   assert.doesNotMatch(unarmed, /data-character-layer="weapon(?:-hand)?"/);
 });
 
 
-test('equipped weapons use the handless body plus one shared hand; retired knuckles are no longer allowlisted', async () => {
+test('equipped weapons use the handless body plus the authored composite; retired knuckles are not allowlisted', async () => {
   assert.equal(heldWeaponPath('shop_knuckles'), undefined);
   assert.equal(heldWeaponHandPath('shop_knuckles'), undefined);
   assert.equal(characterSpritePath('shop_knuckles'), '/pers1.png');

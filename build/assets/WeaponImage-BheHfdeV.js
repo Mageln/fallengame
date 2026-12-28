@@ -1,0 +1,1 @@
+import{j as o}from"./vendor-vkui-DLjdyI15.js";import{r as i}from"./vendor-vk-m2-bzCbJ.js";import{$ as m}from"./index-XAAPf1ly.js";const p=({weapon:r,className:e})=>{const[a,s]=i.useState(null),t=m(r.id);return!t||t===a?o.jsx("span",{className:e,role:"img","aria-label":r.name,children:r.icon}):o.jsx("img",{className:e,src:t,alt:r.name,onError:()=>s(t)})};export{p as W};

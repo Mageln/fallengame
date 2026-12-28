@@ -3,7 +3,7 @@
   "hand_source": "/pers1.png",
   "width": 402,
   "height": 600,
-  "note": "Детали лежат в координатах кадра 402×600. Правая кисть взята из исходного портрета, левая — её зеркальная копия, привязанная к запястью. Правая кисть рисуется поверх чистого слоя оружия. Одежда и костюмы используют те же имена деталей.",
+  "note": "Детали лежат в координатах кадра 402×600. Правая кисть без оружия взята из исходного портрета, левая — её зеркальная копия, привязанная к запястью. Экипированное оружие использует цельный авторский спрайт с нарисованной кистью. Одежда и костюмы используют те же имена деталей.",
   "order": [
     "torso",
     "thigh_left",
@@ -34,8 +34,8 @@
     "forearm_right",
     "head"
   ],
-  "held_weapon_hand": "/characters/parts/hand_right.png",
-  "weapon_layer": "Оружие лежит отдельным слоем без нарисованной кисти.",
+  "held_weapon_hand": null,
+  "weapon_layer": "Цельный авторский спрайт оружия вместе с кистью.",
   "suit_bands": {
     "torso": [
       0,
@@ -192,7 +192,7 @@
       "head": "/characters/parts/cloth_head_inferno_head.png"
     },
     "head_ranger": {
-      "head": "/characters/parts/cloth_head_ranger_head.png"
+      "head": "/characters/parts/cloth_mil_scout_head_head.png"
     },
     "head_volt": {
       "head": "/characters/parts/cloth_head_volt_head.png"
@@ -236,7 +236,7 @@
       "foot_right": "/characters/parts/cloth_shop_boots_foot_right.png"
     },
     "shop_helmet": {
-      "head": "/characters/parts/cloth_shop_helmet_head.png"
+      "head": "/characters/parts/cloth_mil_assault_head_head.png"
     },
     "shop_jacket": {
       "torso": "/characters/parts/cloth_shop_jacket_torso.png",
@@ -260,8 +260,7 @@
       "cuff": "/characters/parts/cloth_mil_assault_body_cuff.png"
     },
     "mil_assault_feet": {
-      "foot_left": "/characters/parts/cloth_mil_assault_feet_foot_left.png",
-      "foot_right": "/characters/parts/cloth_mil_assault_feet_foot_right.png"
+      "foot_left": "/characters/parts/cloth_mil_assault_feet_foot_left.png"
     },
     "mil_assault_head": {
       "head": "/characters/parts/cloth_mil_assault_head_head.png"
@@ -282,8 +281,7 @@
       "cuff": "/characters/parts/cloth_mil_scout_body_cuff.png"
     },
     "mil_scout_feet": {
-      "foot_left": "/characters/parts/cloth_mil_scout_feet_foot_left.png",
-      "foot_right": "/characters/parts/cloth_mil_scout_feet_foot_right.png"
+      "foot_left": "/characters/parts/cloth_mil_scout_feet_foot_left.png"
     },
     "mil_scout_head": {
       "head": "/characters/parts/cloth_mil_scout_head_head.png"

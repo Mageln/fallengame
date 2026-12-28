@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Split the character, outfits and clothing into full-frame PNG layers.
 
-Body and clothing pieces keep the original 402×600 frame. The right fist is
-restored from the original portrait; the left fist is its horizontal mirror.
-Weapon sprites stay hand-free and use the right fist as a shared overlay above
-all props. Clothing and suits use the same part names as the body.
+Body and clothing pieces keep the original 402×600 frame. The unarmed right
+fist is restored from the original portrait; the left fist is its horizontal
+mirror. Equipped weapons publish their complete artist-authored weapon-and-hand
+composites. Clothing and suits use the same part names as the body.
 
 Run from the repository root: python3 tools/split-character-parts.py
 Requires Pillow and numpy; SVG clothing also uses node with @resvg/resvg-js.
@@ -246,30 +246,128 @@ SLOT_PARTS = {
     'feet': ('foot_left', 'foot_right'),
 }
 
-# Полный шлем/каска без чужого лица и шеи. Маска выбирает только часть
-# головного убора: переднюю полосу и боковые удлинения, без центральной
-# кожи лица, волос и подбородка из исходного арта.
+# Полный шлем/каска без чужого лица и шеи. Маска сохраняет всю каску:
+# купол, боковые щитки и ремешок под подбородком, но вырезает кожу лица и ушей.
 def headwear_mask(item, pixels):
     h, w = pixels.shape[:2]
     yy, xx = np.mgrid[0:h, 0:w]
     alpha = pixels[..., 3] > 8
     if item == 'mil_scout_head':
-        helmet = yy <= 44
-        ear_stick = (yy <= 48) & (
-            ((xx >= 216) & (xx <= 228)) | ((xx <= 148) & (xx >= 130))
-        )
-        mask = alpha & (helmet | ear_stick)
-    else:
-        shell = yy <= 32
-        side = (yy <= 56) & ((xx <= 155) | (xx >= 208))
-        mask = alpha & (shell | side)
-    return mask
+        # Каска с очками и полями заканчивается ровно над бровями.
+        return alpha & (yy <= 42)
+
+    r, g, b = (pixels[..., index].astype(np.int16) for index in range(3))
+    skin = (r > 85) & (r - g > 32) & (g - b >= 8)
+    shell = yy <= 33
+    side = (yy >= 34) & (yy <= 63) & ((xx <= 158) | (xx >= 203)) & ~skin
+    # Ремешки идут от щитков к чашке под подбородком; снаружи от них
+    # остаются только пиксели каски, кожа ушей и лица отсекается по цвету.
+    left_edge = 158 + np.maximum(0, yy - 55) * 0.42
+    right_edge = 205 - np.maximum(0, yy - 55) * 0.42
+    straps = (yy >= 56) & (yy <= 82) & ((xx <= left_edge) | (xx >= right_edge)) & ~skin
+    chin_cup = (yy >= 83) & (yy <= 89) & (xx >= 158) & (xx <= 203) & ~skin
+    return alpha & (shell | side | straps | chin_cup)
 
 
 def headwear_vertical_shift(item):
     return 19 if item == 'mil_scout_head' else 18
 
 HEADWEAR_ITEMS = frozenset({'mil_scout_head', 'mil_assault_head'})
+
+# Верх купола магазинных касок упирается в y=0 исходного кадра 402×600 и
+# срезан плоской линией. Достраиваем недостающую макушку по дуге окружности,
+# используя чистую верхнюю полосу того же купола. clean_rows — сколько первых
+# строк исходника содержат только материал купола (без очков/окантовки).
+HEADWEAR_DOME_CLEAN_ROWS = {'mil_scout_head': 4, 'mil_assault_head': 8}
+
+
+def headwear_dome_circle(pixels):
+    """Подбирает радиус и глубину срезанного верха купола по ширине строк."""
+    alpha = pixels[..., 3] > 8
+    rows, widths = [], []
+    for y in range(min(21, pixels.shape[0])):
+        xs = np.nonzero(alpha[y])[0]
+        if not len(xs):
+            break
+        rows.append(y)
+        widths.append((xs[-1] - xs[0] + 1) / 2)
+    if not rows or not alpha[0].any():
+        return None
+    ys = np.asarray(rows, dtype=float)
+    ws = np.asarray(widths, dtype=float)
+    best = None
+    for radius in np.arange(30.0, 56.0, 0.5):
+        for depth in np.arange(2.0, 20.0, 0.25):
+            u = ys + depth
+            model = radius * np.sqrt(np.clip(1.0 - ((u - radius) / radius) ** 2, 0.0, None))
+            err = float(np.mean((model - ws) ** 2))
+            if best is None or err < best[0]:
+                best = (err, float(radius), float(depth))
+    if best is None or best[0] > 1.5:
+        return None
+    return best[1], int(np.ceil(best[2]))
+
+
+def unclip_headwear_dome(pixels, item):
+    """Возвращает кадр, сдвинутый вниз на недостающую высоту купола, с достроенным верхом."""
+    params = headwear_dome_circle(pixels)
+    clean_rows = HEADWEAR_DOME_CLEAN_ROWS.get(item)
+    if not params or not clean_rows:
+        return pixels, 0
+    radius, depth = params
+    if depth <= 0:
+        return pixels, 0
+
+    source = pixels
+    h, w = source.shape[:2]
+    out = np.zeros_like(source)
+    out[depth:] = source[:h - depth]
+
+    def row_span(row):
+        xs = np.nonzero(source[row, :, 3] > 8)[0]
+        return int(xs[0]), int(xs[-1])
+
+    spans = [row_span(row) for row in range(clean_rows)]
+    centers = [(left + right + 1) / 2 for left, right in spans]
+    cx = float(np.mean(centers))
+
+    def sample_row(row_float, u):
+        low = int(np.floor(row_float))
+        high = low + 1
+        frac = row_float - low
+        low = min(max(low, 0), clean_rows - 1)
+        high = min(max(high, 0), clean_rows - 1)
+        total = np.zeros(4)
+        for row, weight in ((low, 1.0 - frac), (high, frac)):
+            left, right = spans[row]
+            half = (right - left + 1) / 2
+            center = (left + right + 1) / 2
+            x = min(max(center + u * half - 0.5, left), right)
+            x0 = int(np.floor(x))
+            x1 = min(right, x0 + 1)
+            fx = x - x0
+            color = source[row, x0].astype(float) * (1.0 - fx) + source[row, x1].astype(float) * fx
+            total += color * weight
+        return total
+
+    for y in range(depth):
+        # У стыка с исходной строкой 0 берём её же текстуру, к макушке —
+        # последнюю чистую строку купола, слегка растягивая материал по дуге.
+        k = depth - 1 - y
+        source_row = k * (clean_rows - 1) / max(1, depth - 1)
+        depth_from_top = y + 0.5
+        half = float(np.sqrt(max(0.0, radius ** 2 - (radius - depth_from_top) ** 2)))
+        if half < 0.5:
+            continue
+        left = int(np.ceil(cx - half - 0.5 - 0.001))
+        right = int(np.floor(cx + half - 0.5 + 0.001))
+        for x in range(max(0, left), min(w, right + 1)):
+            u = min(1.0, max(-1.0, (x + 0.5 - cx) / half))
+            color = sample_row(source_row, u)
+            if color[3] < 4:
+                continue
+            out[y, x] = np.clip(np.round(color), 0, 255).astype(np.uint8)
+    return out, depth
 
 
 # Магазинные карточки военной одежды нарисованы вместе с телом персонажа:
@@ -429,14 +527,20 @@ def split_garment(pixels, item, bounds, cuts):
 
 def split_headwear_overlay(pixels, item):
     """Extract the real shop helmet/cap while leaving its source face untouched."""
-    source = Image.fromarray(pixels, 'RGBA')
-    mask = headwear_mask(item, np.array(source))
-    masked = source.copy()
-    masked_pixels = np.array(masked)
+    mask = headwear_mask(item, pixels)
+    extended, dome_depth = unclip_headwear_dome(pixels, item)
+    if dome_depth:
+        # Маска посчитана в исходных координатах; сдвигаем её вместе с кадром,
+        # а достроенную макушку целиком оставляем как часть головного убора.
+        extended_mask = np.zeros_like(mask)
+        extended_mask[dome_depth:] = mask[:mask.shape[0] - dome_depth]
+        extended_mask[:dome_depth] = extended[:dome_depth, :, 3] > 8
+        mask = extended_mask
+    masked_pixels = extended.copy()
     masked_pixels[~mask] = [0, 0, 0, 0]
     masked = Image.fromarray(masked_pixels, 'RGBA')
     overlay = Image.new('RGBA', (402, 600), (0, 0, 0, 0))
-    overlay.alpha_composite(masked, (0, headwear_vertical_shift(item)))
+    overlay.alpha_composite(masked, (0, headwear_vertical_shift(item) - dome_depth))
     file_name = f'cloth_{item}_head.png'
     overlay.save(OUT / file_name)
     return {'head': f'/characters/parts/{file_name}'}, overlay
@@ -513,13 +617,14 @@ def main():
         'hand_source': '/pers1.png',
         'width': body.size[0],
         'height': body.size[1],
-        'note': ('Детали лежат в координатах кадра 402×600. Правая кисть взята из исходного '
-                 'портрета, левая — её зеркальная копия, привязанная к запястью. Правая кисть '
-                 'рисуется поверх чистого слоя оружия. Одежда и костюмы используют те же имена деталей.'),
+        'note': ('Детали лежат в координатах кадра 402×600. Правая кисть без оружия взята '
+                 'из исходного портрета, левая — её зеркальная копия, привязанная к запястью. '
+                 'Экипированное оружие использует цельный авторский спрайт с нарисованной кистью. '
+                 'Одежда и костюмы используют те же имена деталей.'),
         'order': PART_ORDER,
         'parts': ALL_PARTS,
-        'held_weapon_hand': '/characters/parts/hand_right.png',
-        'weapon_layer': 'Оружие лежит отдельным слоем без нарисованной кисти.',
+        'held_weapon_hand': None,
+        'weapon_layer': 'Цельный авторский спрайт оружия вместе с кистью.',
         'suit_bands': {name: list(band) for name, band in SUIT_BANDS.items()},
         'joints': {
             'neck': [181, 112], 'shoulder_left': [186, 175], 'elbow_left': [184, 252], 'wrist_left': [180, 302],

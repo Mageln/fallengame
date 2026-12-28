@@ -1,8 +1,8 @@
 """Diagnostic grip-pose data and the manifest of supported weapon sprites.
 
-Gameplay uses prop-only layers and the original right fist as a shared hand;
-the left fist is mirrored from that same source. These legacy poses remain
-only for optional hand-splitting experiments.
+Gameplay publishes each complete artist-authored weapon-and-hand composite;
+the unarmed right fist is separate and the left fist is mirrored from it.
+These legacy poses remain only for optional hand-splitting experiments.
 """
 # Store weapons that get a tight preview crop from the clean prop-only layer.
 SHOP_WEAPON_IDS = frozenset({

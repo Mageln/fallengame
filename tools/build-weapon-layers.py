@@ -1,20 +1,19 @@
-"""Build hand-free weapon layers from the original weapon-and-hand artwork.
+"""Build diagnostic hand-free weapon layers from the original artwork.
 
 The input PNGs in ``_source`` are the artist-authored full-frame composites.
-This analyzer removes the embedded hand and bridges the weapon along its axis;
-``seat-weapons.py`` publishes the resulting prop-only PNGs to ``public``. The
-character's original right-hand layer is generated from the portrait by
-``split-character-parts.py``; the mirrored left hand uses the same source art.
+Gameplay publishes those complete composites directly through
+``seat-weapons.py`` because each hand is drawn around the correct grip. This
+analyzer is kept only for grip experiments: it removes the embedded hand,
+bridges the weapon along its axis, and writes prop layers plus the diagnostic
+``_hand.png`` intersection into ``tools/weapon-layers``.
 
-It also writes ``_hand.png`` as a diagnostic intersection of the source hands;
-that file is not used by the gameplay renderer.
+The character's unarmed right-hand layer is generated from the portrait by
+``split-character-parts.py``; the mirrored left hand uses the same source art.
 """
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageFilter
-
-from weapon_poses import POSES, apply_pose
 
 ROOT = Path(__file__).resolve().parents[1]
 WEAPONS = ROOT / 'public/characters/weapons'
@@ -148,10 +147,9 @@ def main() -> None:
         pixels[cut_hand, 3] = 0
         bridged = bridge_under_hand(pixels, visible, gap)
         restored += int(((bridged[..., 3] > 8) & ~visible).sum())
-        image = Image.fromarray(bridged, 'RGBA')
-        if name in POSES:
-            image = apply_pose(image, POSES[name])
-        image.save(OUT / f'{name}.png')
+        # Исходники уже нарисованы в руке персонажа: не двигаем и не крутим
+        # проп, чтобы рукоять осталась под общей кистью.
+        Image.fromarray(bridged, 'RGBA').save(OUT / f'{name}.png')
     print(f'слои: {len(names)} стволов + кисть, достроено {restored} px под кистью → {OUT.relative_to(ROOT)}')
 
 
