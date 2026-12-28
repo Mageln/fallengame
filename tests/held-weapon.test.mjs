@@ -8,10 +8,11 @@ const vite = await createServer({ server: { middlewareMode: true, hmr: false }, 
 after(() => vite.close());
 const { WEAPONS, UNARMED_WEAPON_ID } = await vite.ssrLoadModule('/src/game/constants.ts');
 const { SHOP_WEAPONS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
+const heldWeaponModule = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
 const {
   heldWeaponHandPath, heldWeaponPath, characterSpritePath, DEFAULT_HELD_WEAPON_POSE,
   resolveHeldWeaponPose, weaponPoseStyle, heldWeaponTransformStyle,
-} = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
+} = heldWeaponModule;
 const { characterLayers } = await vite.ssrLoadModule('/src/game/characterParts.ts');
 const { HeldWeapon } = await vite.ssrLoadModule('/src/components/HeldWeapon.tsx');
 const { CanvasCharacterLayers } = await vite.ssrLoadModule('/src/components/FallenCanvas/CanvasCharacterLayers.tsx');
@@ -38,6 +39,10 @@ test('all weapons have safe full-frame authored composites with no separate hand
 });
 
 test('weapon poses support per-id offsets and rotation around the grip', () => {
+  // TS2305 regression guard: the named export (and its default alias) must exist
+  // for `import { heldWeaponTransformStyle } from '../game/heldWeapon'` call sites.
+  assert.equal(typeof heldWeaponTransformStyle, 'function');
+  assert.equal(heldWeaponModule.default, heldWeaponTransformStyle);
   const overrides = { shop_bat: { offsetX: 8, offsetY: -6, rotationDeg: 12 } };
   const pose = resolveHeldWeaponPose('shop_bat', overrides);
   assert.deepEqual(pose, {

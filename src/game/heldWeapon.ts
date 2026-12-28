@@ -52,6 +52,10 @@ export const weaponPoseStyle = (pose: HeldWeaponPose) => ({
 export const heldWeaponTransformStyle = (weaponId: string) =>
   weaponPoseStyle(resolveHeldWeaponPose(weaponId));
 
+// Default alias so both `import { heldWeaponTransformStyle } ...` and
+// `import heldWeaponTransformStyle from '.../heldWeapon'` resolve (TS2305 fix).
+export default heldWeaponTransformStyle;
+
 export const heldWeaponPath = (id: string): string | undefined =>
   ids.some(known => known === id) ? `/characters/weapons/${id}.png` : undefined;
 
