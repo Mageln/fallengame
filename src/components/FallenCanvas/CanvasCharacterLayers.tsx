@@ -8,6 +8,7 @@ import {
 import { clothingEffect, EFFECT_COLORS, isSuit, isSuitLines } from '../../game/clothingVisuals';
 import { clothingSlot } from '../../game/shopCatalog';
 import type { ClothingEffect } from '../../game/shopCatalog';
+import { heldWeaponTransformStyle } from '../../game/heldWeapon';
 import styles from '../../style/PrisonCanvas/PrisonCanvas.module.scss';
 import '../ClothingLayers.scss';
 
@@ -18,6 +19,7 @@ interface CanvasCharacterLayersProps {
   partLayers: PartImage[];
   cuffImages: PartImage[];
   clothingImages: HTMLImageElement[];
+  heldWeaponId?: string;
   heldWeaponImage: HTMLImageElement | null;
   capImage: HTMLImageElement | null;
 }
@@ -77,6 +79,7 @@ export const CanvasCharacterLayers = ({
   partLayers,
   cuffImages,
   clothingImages,
+  heldWeaponId = '',
   heldWeaponImage,
   capImage,
 }: CanvasCharacterLayersProps) => {
@@ -155,6 +158,7 @@ export const CanvasCharacterLayers = ({
           <img
             className={`${styles.characterLayerImage} ${styles.characterWeapon}`}
             src={sourceOf(readyWeapon)}
+            style={heldWeaponTransformStyle(heldWeaponId)}
             alt=""
             draggable={false}
             data-character-layer="weapon"

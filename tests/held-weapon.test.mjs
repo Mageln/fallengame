@@ -8,7 +8,10 @@ const vite = await createServer({ server: { middlewareMode: true, hmr: false }, 
 after(() => vite.close());
 const { WEAPONS, UNARMED_WEAPON_ID } = await vite.ssrLoadModule('/src/game/constants.ts');
 const { SHOP_WEAPONS } = await vite.ssrLoadModule('/src/game/shopCatalog.ts');
-const { heldWeaponHandPath, heldWeaponPath, characterSpritePath } = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
+const {
+  heldWeaponHandPath, heldWeaponPath, characterSpritePath, DEFAULT_HELD_WEAPON_POSE,
+  resolveHeldWeaponPose, weaponPoseStyle, heldWeaponTransformStyle,
+} = await vite.ssrLoadModule('/src/game/heldWeapon.ts');
 const { characterLayers } = await vite.ssrLoadModule('/src/game/characterParts.ts');
 const { HeldWeapon } = await vite.ssrLoadModule('/src/components/HeldWeapon.tsx');
 const { CanvasCharacterLayers } = await vite.ssrLoadModule('/src/components/FallenCanvas/CanvasCharacterLayers.tsx');
@@ -32,6 +35,25 @@ test('all weapons have safe full-frame authored composites with no separate hand
   assert.equal(paths.size, all.length);
   assert.equal(heldWeaponPath('__proto__'), undefined); assert.equal(heldWeaponPath('../weapon'), undefined);
   assert.equal(heldWeaponHandPath('__proto__'), undefined); assert.equal(heldWeaponHandPath('../weapon'), undefined);
+});
+
+test('weapon poses support per-id offsets and rotation around the grip', () => {
+  const overrides = { shop_bat: { offsetX: 8, offsetY: -6, rotationDeg: 12 } };
+  const pose = resolveHeldWeaponPose('shop_bat', overrides);
+  assert.deepEqual(pose, {
+    ...DEFAULT_HELD_WEAPON_POSE,
+    offsetX: 8,
+    offsetY: -6,
+    rotationDeg: 12,
+  });
+  assert.deepEqual(weaponPoseStyle(pose), {
+    transform: 'translate(1.99%, -1%) rotate(12deg)',
+    transformOrigin: '66.6667% 54%',
+  });
+  assert.deepEqual(heldWeaponTransformStyle('shop_bat'), {
+    transform: 'translate(0%, 0%) rotate(0deg)',
+    transformOrigin: '66.6667% 54%',
+  });
 });
 
 test('unarmed players switch between real weapons and reload without a fist item', () => {
@@ -81,16 +103,23 @@ test('Canvas keeps only the body while the authored weapon composite renders in 
 
   const overlay = renderToStaticMarkup(React.createElement(CanvasCharacterLayers, {
     layerRootRef: { current: null }, frameRef: { current: null }, artworkRef: { current: null },
-    partLayers: [], cuffImages: [], clothingImages: [], heldWeaponImage: weapon, capImage: null,
+    partLayers: [], cuffImages: [], clothingImages: [], heldWeaponId: 'shop_bat', heldWeaponImage: weapon, capImage: null,
   }));
   assert.match(overlay, /data-character-layer="weapon"/);
   assert.doesNotMatch(overlay, /data-character-layer="weapon-hand"/);
   assert.match(overlay, /characters\/weapons\/shop_bat\.png/);
   assert.doesNotMatch(overlay, /characters\/parts\/hand_right\.png/);
+  assert.match(overlay, /transform:translate\(0%, 0%\) rotate\(0deg\)/);
+  assert.match(overlay, /transform-origin:66\.6667% 54%/);
   assert.equal(renderToStaticMarkup(React.createElement(HeldWeapon, { weaponId: 'invalid', className: 'weapon' })), '');
-  const composed = renderToStaticMarkup(React.createElement(HeldWeapon, { weaponId: 'shop_bat', className: 'weapon' }));
+  const preview = renderToStaticMarkup(React.createElement(HeldWeapon, { weaponId: 'shop_bat', className: 'weapon' }));
+  assert.doesNotMatch(preview, /transform:/);
+  const composed = renderToStaticMarkup(React.createElement(HeldWeapon, {
+    weaponId: 'shop_bat', className: 'weapon', applyGameplayPose: true,
+  }));
   assert.match(composed, /characters\/weapons\/shop_bat.png/);
   assert.doesNotMatch(composed, /characters\/parts\/hand_right\.png/);
+  assert.match(composed, /transform:translate\(0%, 0%\) rotate\(0deg\)/);
   assert.doesNotMatch(composed, /data-character-layer="weapon-hand"/);
   const unarmed = renderToStaticMarkup(React.createElement(CanvasCharacterLayers, {
     layerRootRef: { current: null }, frameRef: { current: null }, artworkRef: { current: null },

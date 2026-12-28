@@ -155,7 +155,7 @@ export const BossFightPanel = () => {
           <div className={styles.playerPortrait}>
             <div ref={playerSpriteRef} className={styles.characterSprite}>
               <CharacterParts equipmentIds={state.equipmentIds} weaponId={state.weapon.id} className={styles.characterImage} />
-              <HeldWeapon weaponId={state.weapon.id} className={styles.clothingOverlay} />
+              <HeldWeapon weaponId={state.weapon.id} className={styles.clothingOverlay} applyGameplayPose />
               <CuffLayer equipmentIds={state.equipmentIds} className={styles.clothingOverlay} />
             </div>
           </div>

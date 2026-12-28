@@ -459,6 +459,7 @@ export const FallenCanvas: React.FC<PrisonCanvasProps & {
         partLayers={partLayers}
         cuffImages={cuffImages}
         clothingImages={clothingImages}
+        heldWeaponId={state.weapon.id}
         heldWeaponImage={equippedWeaponImage}
         capImage={equippedCapImage}
       />

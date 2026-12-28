@@ -7,6 +7,51 @@ const ids = [
   'shop_bat', 'shop_pistol', 'shop_smg', 'shop_rifle',
   'shop_awp', 'shop_deagle', 'shop_m4a4', 'shop_branch',
 ] as const;
+
+type WeaponId = typeof ids[number];
+export type HeldWeaponPose = {
+  offsetX: number;
+  offsetY: number;
+  rotationDeg: number;
+  pivotX: number;
+  pivotY: number;
+};
+
+const WEAPON_FRAME = { width: 402, height: 600 } as const;
+export const DEFAULT_HELD_WEAPON_POSE: HeldWeaponPose = {
+  offsetX: 0,
+  offsetY: 0,
+  rotationDeg: 0,
+  // Grip target used by the authored weapon poses in the same 402×600 frame.
+  pivotX: 268,
+  pivotY: 324,
+};
+
+// Add per-weapon adjustments here in source-frame pixels. Positive X moves
+// right, positive Y moves down, and positive rotation is clockwise.
+// Example: shop_bat: { offsetX: 4, offsetY: -2, rotationDeg: 6 }
+type HeldWeaponPoseOverrides = Readonly<Partial<Record<WeaponId, Partial<HeldWeaponPose>>>>;
+export const HELD_WEAPON_POSE_OVERRIDES: HeldWeaponPoseOverrides = {};
+
+export const resolveHeldWeaponPose = (
+  weaponId: string,
+  overrides: HeldWeaponPoseOverrides = HELD_WEAPON_POSE_OVERRIDES,
+): HeldWeaponPose => ({
+  ...DEFAULT_HELD_WEAPON_POSE,
+  ...(overrides[weaponId as WeaponId] ?? {}),
+});
+
+const framePercent = (value: number, dimension: number): string =>
+  `${Number((value / dimension * 100).toFixed(4))}%`;
+
+export const weaponPoseStyle = (pose: HeldWeaponPose) => ({
+  transform: `translate(${framePercent(pose.offsetX, WEAPON_FRAME.width)}, ${framePercent(pose.offsetY, WEAPON_FRAME.height)}) rotate(${pose.rotationDeg}deg)`,
+  transformOrigin: `${framePercent(pose.pivotX, WEAPON_FRAME.width)} ${framePercent(pose.pivotY, WEAPON_FRAME.height)}`,
+});
+
+export const heldWeaponTransformStyle = (weaponId: string) =>
+  weaponPoseStyle(resolveHeldWeaponPose(weaponId));
+
 export const heldWeaponPath = (id: string): string | undefined =>
   ids.some(known => known === id) ? `/characters/weapons/${id}.png` : undefined;
 
