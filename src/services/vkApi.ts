@@ -98,14 +98,12 @@ async function getUserAuthToken(scope = 'friends', forceRefresh = false): Promis
   try {
     const result = await bridge.send('VKWebAppGetAuthToken', { app_id: appId, scope });
     cachedToken = result.access_token || null;
-    // Поле expires — либо секунды жизни токена (~3600), либо unix-timestamp.
-    // Без запаса не кэшируем дольше 55 минут, чтобы не упереться в протухший токен.
     const expires = result.expires ?? 3300;
     if (expires > 1e12) cachedTokenExpiresAt = expires;
     else if (expires > 1e9) cachedTokenExpiresAt = expires * 1000;
     else if (expires > 0) cachedTokenExpiresAt = Date.now() + expires * 1000;
     else cachedTokenExpiresAt = Date.now() + 55 * 60 * 1000;
-    cachedTokenExpiresAt -= 5 * 60 * 1000; // запас 5 минут
+    cachedTokenExpiresAt -= 5 * 60 * 1000; 
     return cachedToken;
   } catch {
     return null;

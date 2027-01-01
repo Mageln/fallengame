@@ -1,0 +1,3 @@
+# DATABASE_URL="postgresql://fallengame_app:anufriev321@127.0.0.1:5432/fallengame?schema=public"
+# VK_APP_ID=54761661
+# VITE_VK_APP_ID=54761661
