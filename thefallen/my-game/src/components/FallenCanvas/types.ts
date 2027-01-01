@@ -1,21 +1,11 @@
-export interface PrisonCanvasProps {
-   onTaskComplete: (type: string) => void;
-  onResourceClick?: (id: string) => void;
-  energy: number;
-  maxEnergy: number;
-  authority: number;
-  spicki?: number;
-  bullets?: number;
-  playerName: string;
-  level: number;
-  status: string;
-}
 
 export interface Task {
   id: number;
   name: string;
   icon: string;
   cost: number;
+  reward: 'authority' | 'spicki' | 'bullets';
+  amount: number;
 }
 
 export interface Position {
