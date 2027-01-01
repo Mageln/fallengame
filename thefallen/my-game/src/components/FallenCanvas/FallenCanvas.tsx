@@ -1,81 +1,65 @@
-import React, { useState, useEffect } from "react";
-import styles from "../../style/PrisonCanvas/PrisonCanvas.module.scss";
-import { PrisonCanvasProps } from "./types";
-import { useCanvas } from "./useCanvas";
-import { useIcon } from "../../hooks/useIcon";
+import { useState } from 'react';
+import styles from '../../style/PrisonCanvas/PrisonCanvas.module.scss';
+import { useCanvas } from './useCanvas';
+import { CANVAS_CONFIG } from './types';
+import { TASKS, labels } from './tasks';
+import { level, MAX_ENERGY, trades, type Player, type Trade } from './game';
 
-export const FallenCanvas: React.FC<PrisonCanvasProps> = ({
-  onTaskComplete,
-  onResourceClick,
-  energy,
-  maxEnergy,
-  authority,
-  spicki = 0,
-  bullets = 0,
-}) => {
-  const [backgroundImage, setBackgroundImage] = useState<HTMLImageElement | null>(null);
-  const [characterImage, setCharacterImage] = useState<HTMLImageElement | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+interface Props {
+  player: Player;
+  message: string;
+  play: (action: number | Trade) => void;
+}
 
-  // Загружаем иконки
-  const { icons, isLoading: iconsLoading } = useIcon();
+const resources: Trade[] = ['energy', 'spicki', 'bullets', 'gold', 'zhetons'];
 
-  // Загрузка фонового изображения
-  useEffect(() => {
-    const image = new Image();
-    image.src = "/public/background.jpg";
-    image.crossOrigin = "anonymous";
-    image.onload = () => {
-      setBackgroundImage(image);
-      setIsLoading(false);
-    };
-    image.onerror = () => {
-      setBackgroundImage(null);
-      setIsLoading(false);
-    };
-  }, []);
-
-  // Загрузка персонажа
-  useEffect(() => {
-    const image = new Image();
-    image.src = "/public/pers1.png";
-    image.crossOrigin = "anonymous";
-    image.onload = () => setCharacterImage(image);
-    image.onerror = () => setCharacterImage(null);
-  }, []);
-
-  const { canvasRef, handleCanvasClick, handleMouseMove } = useCanvas(
-    backgroundImage,
-    characterImage,
-    icons,
-    energy,
-    maxEnergy,
-    authority,
-    spicki,
-    bullets,
-    0,
-    0,
-    onResourceClick,
-    onTaskComplete
-  );
+export function FallenCanvas({ player, message, play }: Props) {
+  const ref = useCanvas();
+  const [selected, select] = useState<Trade | null>(null);
+  const rank = level(player.authority);
+  const trade = selected && trades[selected];
+  const gain = trade && selected === 'energy' ? Math.min(MAX_ENERGY - player.energy, trade.amount) : trade?.amount;
 
   return (
-    <div className={styles.canvasWrapper}>
-      {(isLoading || iconsLoading) && (
-        <div className={styles.loadingOverlay}>
-          <div className={styles.loader} />
+    <main className={styles.game}>
+      <header>
+        <strong>Чекист · Ур. {rank}</strong>
+        <span>Авторитет {player.authority} / {(rank + 1) * 250}</span>
+      </header>
+      <progress aria-label="До нового уровня" value={player.authority % 250} max={250} />
+      <div className={styles.stock}>
+        {resources.map(key => (
+          <button key={key} aria-pressed={selected === key} onClick={() => select(selected === key ? null : key)}>
+            <img src={import.meta.env.BASE_URL + 'icon/' + (key === 'zhetons' ? 'zheton' : key) + '.png'} alt="" />
+            <small>{labels[key]}</small>
+            <b>{player[key]}{key === 'energy' && '/' + MAX_ENERGY} ＋</b>
+          </button>
+        ))}
+      </div>
+      {selected && trade && (
+        <div className={styles.trade}>
+          <span>{gain ? trade.cost + ' (' + labels[trade.pay] + ') → +' + gain + ' (' + labels[selected] + ')' : 'Энергия полная'}</span>
+          <button disabled={!gain || player[trade.pay] < trade.cost} onClick={() => { play(selected); select(null); }}>
+            {player[trade.pay] < trade.cost ? 'Не хватает' : 'Обменять'}
+          </button>
+          <button aria-label="Закрыть" onClick={() => select(null)}>×</button>
         </div>
       )}
-      <canvas
-        ref={canvasRef}
-        className={styles.canvas}
-        onClick={handleCanvasClick}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={() => {}}
-      />
-    </div>
+      <canvas ref={ref} width={CANVAS_CONFIG.WIDTH} height={CANVAS_CONFIG.HEIGHT} aria-label="Чекист в камере" />
+      <section>
+        <header><strong>Задания · {player.completed.length}/{TASKS.length}</strong><span>За полный круг +1 золото</span></header>
+        <p role="status">{message || 'Выполни каждое задание хотя бы один раз.'}</p>
+        <div className={styles.tasks}>
+          {TASKS.map(task => (
+            <button key={task.id} disabled={player.energy < task.cost} onClick={() => play(task.id)}>
+              <span>{player.completed.includes(task.id) ? '✓ ' : ''}{task.name}</span>
+              <b>⚡ −{task.cost}</b>
+              <small>+{task.amount} · {labels[task.reward]}</small>
+            </button>
+          ))}
+        </div>
+        <footer>+1 энергии за 5 сек. · За уровень +1 жетон · Нажми на ресурс для обмена</footer>
+      </section>
+    </main>
   );
-};
-
-export * from "./types";
-export * from "./tasks";
+}
